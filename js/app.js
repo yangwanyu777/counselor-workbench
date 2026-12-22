@@ -345,6 +345,7 @@ const NAV_ITEMS = [
   { id: 'competitions', name: '竞赛指导', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 9H4.5a2.5 2.5 0 010-5H6M18 9h1.5a2.5 2.5 0 000-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0012 0V2z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
   { id: 'calendar', name: '校历课表', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><line x1="16" y1="2" x2="16" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="8" y1="2" x2="8" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="3" y1="10" x2="21" y2="10" stroke="currentColor" stroke-width="2"/></svg>' },
   { id: 'news', name: '资讯推送', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 22h16a2 2 0 002-2V4l-10 5L2 4v16a2 2 0 002 2z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>' },
+  { id: 'project', name: '精品项目策划台', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M19 3v3M17.5 4.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
   { id: 'settings', name: '系统设置', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' }
 ];
 
@@ -358,6 +359,7 @@ const MODULE_TITLES = {
   competitions: '辅导员竞赛指导',
   calendar: '校历课表与提醒',
   news: '资讯推送',
+  project: '个人精品项目策划台 · 辅导员说',
   settings: '系统设置'
 };
 
@@ -5595,6 +5597,327 @@ function restoreData() {
   input.accept = '.json';
   input.click();
   setTimeout(() => { input.accept = '.xlsx,.xls,.csv'; }, 1000);
+}
+
+// ========== 个人精品项目策划台 · 《辅导员说》 ==========
+const PROJECT_TABS = [
+  { key: 'plan',  label: '📌 本期策划' },
+  { key: 'hot',   label: '🔥 热点话题清单' },
+  { key: 'bench', label: '📚 对标学习库' },
+  { key: 'map',   label: '🗓 全流程选题地图' },
+  { key: 'rules', label: '⚙️ 规则与流程' }
+];
+
+function safeUrl(u) {
+  const s = String(u || '');
+  return /^https?:\/\//i.test(s) ? s : '';
+}
+
+MODULE_RENDERERS.project = async function(container) {
+  container.innerHTML = `
+    <div class="card pp-hero" id="ppHero">
+      <div class="pp-hero-left">
+        <div class="pp-hero-badge">个人精品项目 · 每周一期</div>
+        <div class="pp-hero-title">《辅导员说》内容策划台</div>
+        <div class="pp-hero-desc" id="ppHeroDesc">正在加载项目数据…</div>
+      </div>
+      <div class="pp-hero-stats" id="ppHeroStats"></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">每周一期 · 选题策划与生产流程</div>
+          <div class="card-subtitle" id="ppUpdatedAt">数据来自每周自动热点扫描与策划任务</div>
+        </div>
+        <div class="card-action-group">
+          <button class="btn btn-outline btn-sm" onclick="loadProjectPlan(true)">🔄 刷新策划</button>
+          <button class="btn btn-outline btn-sm" onclick="exportProjectCurrentTab()">📤 导出本页表格</button>
+        </div>
+      </div>
+      <div class="tabs" id="ppTabs">
+        ${PROJECT_TABS.map((t, i) => `<button class="tab ${i === 0 ? 'active' : ''}" data-key="${t.key}" onclick="switchProjectTab('${t.key}', this)">${t.label}</button>`).join('')}
+      </div>
+      <div id="ppContent"><div class="empty-text" style="padding:24px">正在加载策划数据…</div></div>
+    </div>
+  `;
+  await loadProjectPlan(false);
+};
+
+async function loadProjectPlan(force) {
+  const box = document.getElementById('ppContent');
+  if (!box) return;
+  try {
+    // 每周自动化会更新该文件；默认按当天日期破缓存，保证新一期策划当天可见
+    const cb = force ? '?t=' + Date.now() : '?d=' + new Date().toISOString().slice(0, 10);
+    const resp = await fetch('project-plan.json' + cb, { cache: force ? 'no-store' : 'default' });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const d = await resp.json();
+    state.projectPlan = d;
+    // 项目概览
+    const heroDesc = document.getElementById('ppHeroDesc');
+    if (heroDesc) heroDesc.textContent = d.project.positioning;
+    const hs = document.getElementById('ppHeroStats');
+    if (hs) hs.innerHTML = `
+      <div class="pp-hero-stat"><b>${d.project.stats.publishedIssues}</b><span>已发布期数</span></div>
+      <div class="pp-hero-stat"><b>${d.issueNo}</b><span>本期期号</span></div>
+      <div class="pp-hero-stat"><b>${(d.hotTopics || []).length}</b><span>本周热点</span></div>
+      <div class="pp-hero-stat"><b>${(d.benchmarks || []).length}</b><span>对标账号/作品</span></div>
+    `;
+    const upd = document.getElementById('ppUpdatedAt');
+    if (upd) upd.textContent = `${d.weekLabel || ''} · 更新于 ${d.updatedAt || '—'} · 受众：${d.project.audience.current}`;
+    renderProjectTab(state.projectTab || 'plan');
+    if (force) showToast('策划数据已刷新', 'success');
+  } catch (e) {
+    box.innerHTML = '<div class="empty-text" style="padding:24px">策划数据加载失败，请点击「刷新策划」重试</div>';
+    console.error('[ProjectPlan] 加载失败', e);
+  }
+}
+
+function switchProjectTab(key, btn) {
+  state.projectTab = key;
+  document.querySelectorAll('#ppTabs .tab').forEach(t => t.classList.toggle('active', t.dataset.key === key));
+  renderProjectTab(key);
+}
+
+function renderProjectTab(key) {
+  const box = document.getElementById('ppContent');
+  const d = state.projectPlan;
+  if (!box || !d) return;
+  const fn = { plan: renderPPPlan, hot: renderPPHot, bench: renderPPBench, map: renderPPMap, rules: renderPPRules }[key];
+  box.innerHTML = fn ? fn(d) : '<div class="empty-text" style="padding:24px">暂无内容</div>';
+}
+
+function ppPanel(title, inner, extraCls = '') {
+  return `<div class="pp-panel ${extraCls}"><h4>${title}</h4>${inner}</div>`;
+}
+
+function ppScoreBar(v, name) {
+  return `<div class="pp-score-row"><span>${escapeHtml(name)}</span><div class="pp-score-track"><i style="width:${Math.min(100, (Number(v) || 0) / 5 * 100)}%"></i></div><b>${v}</b></div>`;
+}
+
+function renderPPPlan(d) {
+  const p = d.currentPlan;
+  const s = p.scores || {};
+  const dims = ['讨论度', '普遍性', '可引导性', '与学院工作相关性'];
+  const src = p.topicSource || {};
+  return `
+    <div class="pp-issue-head">
+      <div class="pp-issue-no">第 ${p.issue} 期</div>
+      <div class="pp-issue-main">
+        <div class="pp-issue-title">${escapeHtml(p.title)}</div>
+        <div class="pp-issue-sub">${escapeHtml(p.subtitle || '')}</div>
+        <div class="pp-issue-meta">受众：${escapeHtml(p.audience || '')} ｜ 时间节点：${escapeHtml(p.timelineNode || '')}</div>
+      </div>
+      <div class="pp-issue-badges">
+        <span class="pp-form-badge">🎨 主形式：${escapeHtml(p.form)}</span>
+        <span class="pp-score-badge">四维度 ${s.total || 0}/${s.max || 20} 分</span>
+      </div>
+    </div>
+
+    <div class="pp-grid-2">
+      ${ppPanel('🎯 三者交叉 · 为什么定这个题', `
+        <div class="pp-kv"><b>校历节点</b><span>${escapeHtml(src.calendar || '')}</span></div>
+        <div class="pp-kv"><b>当期网络热点</b><span>${escapeHtml(src.online || '')}</span></div>
+        <div class="pp-kv"><b>学生实际关切</b><span>${escapeHtml(src.campus || '')}</span></div>
+        <div class="pp-cross">交叉结论：${escapeHtml(src.cross || '')}</div>
+      `)}
+      ${ppPanel('📊 四维度评分', `
+        ${dims.map(k => ppScoreBar(s[k] || 0, k)).join('')}
+        <div class="pp-note">${escapeHtml(p.scoreNote || '')}</div>
+      `, 'pp-panel-score')}
+    </div>
+
+    <div class="pp-grid-2">
+      ${ppPanel('⏰ 为什么是现在', `<div class="pp-text">${escapeHtml(p.whyNow || '')}</div>`)}
+      ${ppPanel('🎨 形式选择与理由', `
+        <div class="pp-text">${escapeHtml(p.formReason || '')}</div>
+        <div class="pp-alt"><b>备选形式：</b>${escapeHtml(p.altForm || '')}</div>
+      `)}
+    </div>
+
+    ${ppPanel(`💡 核心建议要点（${(p.keyPoints || []).length} 条，科学可行）`, `
+      <ol class="pp-list">${(p.keyPoints || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ol>
+    `)}
+
+    ${ppPanel('🎬 内容大纲 / 漫画分镜', `
+      <div class="table-wrapper"><table class="data-table">
+        <thead><tr><th>序号</th><th>场景</th><th>关键一句话</th></tr></thead>
+        <tbody>${(p.outline || []).map(o => `<tr><td class="row-seq">${o.no}</td><td>${escapeHtml(o.scene)}</td><td>${escapeHtml(o.line)}</td></tr>`).join('')}</tbody>
+      </table></div>
+    `)}
+
+    <div class="pp-grid-2">
+      ${ppPanel('📚 本期对标借鉴', `<ul class="pp-list">${(p.reference || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>`)}
+      ${ppPanel('🛡 审核与发布口径', `<div class="pp-text">${escapeHtml(p.review || '')}</div>
+        <div class="pp-tags">${(p.keywords || []).map(k => `<span class="tag tag-blue">${escapeHtml(k)}</span>`).join('')}</div>`)}
+    </div>
+
+    ${ppPanel('🔧 生产流程进度', `
+      <div class="pp-flow">${(p.workflowStatus || []).map(w => `
+        <div class="pp-flow-step ${w.status}">
+          <i></i><span>${escapeHtml(w.step)}</span>
+          <em>${w.status === 'done' ? '已完成' : w.status === 'ready' ? '已就绪' : '待办'}${w.note ? ' · ' + escapeHtml(w.note) : ''}</em>
+        </div>`).join('')}</div>
+    `)}
+  `;
+}
+
+function renderPPHot(d) {
+  const r = d.rules || {};
+  const list = d.hotTopics || [];
+  return `
+    <div class="pp-intro">
+      <div class="pp-intro-title">🔥 本周热点话题清单（${list.length} 条）</div>
+      <div>${escapeHtml(r.onlineChannels || '')}</div>
+      <div>扫描领域：${(r.onlineDomains || []).join('、')} ｜ 定题口径：${escapeHtml(r.crossCheck || '')}</div>
+    </div>
+    <div class="table-wrapper"><table class="data-table pp-hot-table">
+      <thead><tr><th>热点话题</th><th>领域</th><th>渠道</th><th>热度</th><th>日期</th><th>讨论度</th><th>普遍性</th><th>可引导性</th><th>相关性</th><th>决策</th><th>审核口径</th><th>来源</th></tr></thead>
+      <tbody>${list.map(t => {
+        const s = t.scores || {};
+        const sensitive = String(t.review || '').includes('报学院审核');
+        return `<tr>
+          <td style="min-width:230px;white-space:normal"><b>${escapeHtml(t.topic)}</b></td>
+          <td>${escapeHtml(t.domain)}</td><td>${escapeHtml(t.channel)}</td>
+          <td><span class="tag ${t.heat === '极高' || t.heat === '高' ? 'tag-red' : 'tag-blue'}">${escapeHtml(t.heat)}</span></td>
+          <td>${escapeHtml(t.date)}</td>
+          <td>${s['讨论度'] || '-'}</td><td>${s['普遍性'] || '-'}</td><td>${s['可引导性'] || '-'}</td><td>${s['相关性'] || '-'}</td>
+          <td style="white-space:normal;min-width:130px">${escapeHtml(t.decision)}</td>
+          <td style="white-space:normal;min-width:140px">${sensitive ? `<span class="pp-warn">⚠ ${escapeHtml(t.review)}</span>` : escapeHtml(t.review)}</td>
+          <td>${safeUrl(t.evidence) ? `<a href="${escapeHtml(safeUrl(t.evidence))}" target="_blank" rel="noopener noreferrer">原文 ↗</a>` : '—'}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>
+    <p class="pp-footnote">说明：口径不清或情绪敏感的热点标注「先报学院审核再跟进」，不直接定题、不抢发。所有来源均为公开网络内容，不含任何学生隐私信息。</p>
+  `;
+}
+
+function renderPPBench(d) {
+  const list = d.benchmarks || [];
+  return `
+    <div class="pp-intro">
+      <div class="pp-intro-title">📚 对标学习库（${list.length} 个账号／作品／方法论）</div>
+      <div>每周检索《辅导员说》相关优质推文、辅导员思政公众号与优质辅导员网文，学习借鉴后打造个人优质内容。</div>
+    </div>
+    <div class="pp-bench-grid">${list.map(b => `
+      <div class="pp-bench-card">
+        <div class="pp-bench-head">
+          <span class="pp-bench-name">${escapeHtml(b.name)}</span>
+          <span class="tag tag-blue">${escapeHtml(b.type)}</span>
+        </div>
+        <div class="pp-bench-owner">${escapeHtml(b.owner || '')}</div>
+        <div class="pp-bench-sec"><b>简介</b><p>${escapeHtml(b.intro || '')}</p></div>
+        <div class="pp-bench-sec pp-bench-learn"><b>可借鉴</b><p>${escapeHtml(b.learn || '')}</p></div>
+        ${safeUrl(b.url) ? `<a class="pp-bench-link" href="${escapeHtml(safeUrl(b.url))}" target="_blank" rel="noopener noreferrer">打开原文 ↗</a>` : '<span class="pp-bench-link pp-bench-todo">待补充核实</span>'}
+      </div>`).join('')}</div>
+  `;
+}
+
+function renderPPMap(d) {
+  const list = d.timelineMap || [];
+  return `
+    <div class="pp-intro">
+      <div class="pp-intro-title">🗓 从入学到毕业 · 全流程选题地图</div>
+      <div>受众从本科到研究生；选题不能只按大学时间线排，需与当期网络热点、学生实际关切交叉。标「当前年级」的行优先安排。</div>
+    </div>
+    <div class="table-wrapper"><table class="data-table pp-map-table">
+      <thead><tr><th>阶段</th><th>受众</th><th>关键时间节点／议题</th><th>覆盖状态</th><th>建议选题</th></tr></thead>
+      <tbody>${list.map(x => {
+        const cur = String(x.audience || '').includes('当前年级');
+        const covered = String(x.covered || '').startsWith('已覆盖');
+        return `<tr class="${cur ? 'pp-cur-row' : ''}">
+          <td style="min-width:180px"><b>${escapeHtml(x.stage)}</b>${cur ? '<span class="tag tag-red" style="margin-left:6px">当前年级</span>' : ''}</td>
+          <td>${escapeHtml(x.audience)}</td>
+          <td style="white-space:normal;min-width:220px">${escapeHtml(x.nodes)}</td>
+          <td><span class="tag ${covered ? 'tag-green' : 'tag-blue'}">${escapeHtml(x.covered)}</span></td>
+          <td style="white-space:normal;min-width:220px">${escapeHtml(x.suggested)}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>
+  `;
+}
+
+function renderPPRules(d) {
+  const r = d.rules || {};
+  return `
+    <div class="pp-grid-2">
+      ${ppPanel('🏫 校内渠道（仅线下人工参考）', `
+        <div class="pp-tags">${(r.campusChannels || []).map(x => `<span class="tag tag-blue">${escapeHtml(x)}</span>`).join('')}</div>
+        <div class="pp-note">${escapeHtml(r.campusNote || '')}</div>`)}
+      ${ppPanel('🌐 网络渠道（每周固定扫描）', `<div class="pp-text">${escapeHtml(r.onlineChannels || '')}</div>
+        <div class="pp-tags">${(r.onlineDomains || []).map(x => `<span class="tag tag-blue">${escapeHtml(x)}</span>`).join('')}</div>`)}
+    </div>
+    <div class="pp-grid-2">
+      ${ppPanel('🔺 筛选规则 · 三者交叉', `<div class="pp-text">${escapeHtml(r.crossCheck || '')}</div>
+        <div class="pp-note">${escapeHtml(r.scoring || '')}</div>`)}
+      ${ppPanel('📏 四维度定题', (r.dimensions || []).map(x =>
+        `<div class="pp-kv"><b>${escapeHtml(x.name)}</b><span>${escapeHtml(x.desc)}</span></div>`).join(''))}
+    </div>
+    <div class="pp-grid-2">
+      ${ppPanel('🛡 审核口径', `<div class="pp-warn-box">${escapeHtml(r.reviewPolicy || '')}</div>
+        <div class="pp-note">发布规则：${escapeHtml(r.publishPolicy || '')}</div>`)}
+      ${ppPanel('🎨 形式挑选规则', `<div class="pp-text">${escapeHtml(r.formRules || '')}</div>`)}
+    </div>
+    ${ppPanel('🔧 生产流程（选题环节已加入每周热点扫描动作与「热点话题清单」产出）', `
+      <div class="table-wrapper"><table class="data-table">
+        <thead><tr><th>环节</th><th>名称</th><th>产出物</th><th>说明</th><th>状态</th></tr></thead>
+        <tbody>${(d.workflowSteps || []).map(w => `<tr>
+          <td class="row-seq">${w.no}</td><td><b>${escapeHtml(w.name)}</b></td>
+          <td style="white-space:normal;min-width:200px">${escapeHtml(w.output)}</td>
+          <td style="white-space:normal">${escapeHtml(w.note || '—')}</td><td>${escapeHtml(w.status)}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>
+    `)}
+    <p class="pp-footnote">${escapeHtml(d.privacyNote || '')}</p>
+  `;
+}
+
+function exportProjectCurrentTab() {
+  const d = state.projectPlan;
+  if (!d) { showToast('策划数据尚未加载', 'error'); return; }
+  const key = state.projectTab || 'plan';
+  const stamp = d.updatedAt || formatDate(new Date());
+  let rows = [], name = '', sheet = 'Sheet1';
+  if (key === 'hot') {
+    name = `辅导员说_热点话题清单_${stamp}`; sheet = '热点话题清单';
+    rows = (d.hotTopics || []).map(t => ({
+      '热点话题': t.topic, '领域': t.domain, '渠道': t.channel, '热度': t.heat, '日期': t.date,
+      '讨论度': (t.scores || {})['讨论度'], '普遍性': (t.scores || {})['普遍性'],
+      '可引导性': (t.scores || {})['可引导性'], '与学院工作相关性': (t.scores || {})['相关性'],
+      '决策': t.decision, '审核口径': t.review, '来源': t.evidence
+    }));
+  } else if (key === 'map') {
+    name = `辅导员说_全流程选题地图_${stamp}`; sheet = '选题地图';
+    rows = (d.timelineMap || []).map(x => ({ '阶段': x.stage, '受众': x.audience, '关键节点': x.nodes, '覆盖状态': x.covered, '建议选题': x.suggested }));
+  } else if (key === 'bench') {
+    name = `辅导员说_对标学习库_${stamp}`; sheet = '对标学习库';
+    rows = (d.benchmarks || []).map(b => ({ '名称': b.name, '主办/作者': b.owner, '类型': b.type, '简介': b.intro, '可借鉴': b.learn, '链接': b.url }));
+  } else if (key === 'rules') {
+    name = `辅导员说_生产流程与规则_${stamp}`; sheet = '生产流程';
+    rows = (d.workflowSteps || []).map(w => ({ '环节': w.no, '名称': w.name, '产出物': w.output, '说明': w.note || '', '状态': w.status }));
+  } else {
+    const p = d.currentPlan || {};
+    name = `辅导员说_第${p.issue || ''}期策划案_${stamp}`; sheet = '本期策划案';
+    rows = [
+      { '项目': '期号', '内容': `第 ${p.issue} 期` },
+      { '项目': '标题', '内容': p.title }, { '项目': '副标题', '内容': p.subtitle },
+      { '项目': '主形式', '内容': p.form }, { '项目': '备选形式', '内容': p.altForm },
+      { '项目': '受众', '内容': p.audience }, { '项目': '时间节点', '内容': p.timelineNode },
+      { '项目': '四维度总分', '内容': `${(p.scores || {}).total}/${(p.scores || {}).max}` },
+      { '项目': '校历节点', '内容': (p.topicSource || {}).calendar },
+      { '项目': '当期网络热点', '内容': (p.topicSource || {}).online },
+      { '项目': '学生实际关切', '内容': (p.topicSource || {}).campus },
+      { '项目': '交叉结论', '内容': (p.topicSource || {}).cross },
+      { '项目': '形式选择理由', '内容': p.formReason },
+      { '项目': '为什么是现在', '内容': p.whyNow },
+      { '项目': '审核口径', '内容': p.review }
+    ].concat((p.keyPoints || []).map((x, i) => ({ '项目': `核心建议${i + 1}`, '内容': x })))
+     .concat((p.outline || []).map(o => ({ '项目': `分镜${o.no}`, '内容': `${o.scene} ｜ ${o.line}` })))
+     .concat((p.reference || []).map((x, i) => ({ '项目': `对标借鉴${i + 1}`, '内容': x })));
+  }
+  if (!rows.length) { showToast('本页暂无可导出的数据', 'error'); return; }
+  exportToExcel(rows, name + '.xlsx', sheet);
+  showToast('已导出：' + name + '.xlsx', 'success');
 }
 
 // ========== 启动 ==========
