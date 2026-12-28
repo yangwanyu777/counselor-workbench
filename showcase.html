@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="cROTmXEphVWHQydVrZz2Cg">
+<head data-page-node-id="Iy6vYPmamzOpjWbRP0dMOT">
+<meta charset="UTF-8" data-page-node-id="gXz3QVuGoEispXBr104uAd">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="MLZqD6AtgeojfMGpALLXhj">
+<title>"易"起说——易班《辅导员说》学生共创平台</title>
+<style>
+:root{
+  --yb-blue:#0677d1; --yb-blue-dark:#005ba8; --yb-blue-light:#e8f3fd;
+  --ink:#1a2b3c; --ink-2:#44566b; --ink-3:#7b8ca0;
+  --line:#e3eaf2; --bg:#f5f8fc; --card:#fff;
+  --green:#0f9d6e; --green-bg:#e7f8f1; --purple:#6b46c1; --purple-bg:#efe9ff;
+  --red:#d64545; --red-bg:#fdecec; --amber:#b7791f; --amber-bg:#fdf3e3;
+  --radius:12px; --shadow:0 2px 12px rgba(20,60,110,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.65;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;padding:0 18px}
+/* 易班联动顶栏 */
+.yb-bar{background:var(--yb-blue-dark);color:#fff;font-size:12px}
+.yb-bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px;flex-wrap:wrap}
+.yb-bar .yb-tag{display:inline-flex;align-items:center;gap:7px}
+.yb-dot{width:16px;height:16px;border-radius:5px;background:#fff;color:var(--yb-blue-dark);font-weight:800;font-size:11px;display:inline-flex;align-items:center;justify-content:center}
+.yb-bar .yb-right{opacity:.88}
+/* Hero */
+.hero{background:linear-gradient(125deg,#0677d1 0%,#0a5fb0 55%,#124a8f 100%);color:#fff;padding:34px 0 30px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:280px;height:280px;border-radius:50%;background:rgba(255,255,255,.06)}
+.hero .wrap{position:relative;z-index:1}
+.hero-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.brand{font-size:30px;font-weight:800;letter-spacing:1px}
+.brand .yi{display:inline-block;background:#fff;color:var(--yb-blue-dark);border-radius:8px;padding:0 9px;margin-right:2px}
+.brand-sub{font-size:15px;font-weight:500;opacity:.95;border-left:1px solid rgba(255,255,255,.4);padding-left:12px}
+.hero-badge{display:inline-block;font-size:12px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);border-radius:20px;padding:4px 12px}
+.hero-desc{font-size:13.5px;line-height:1.9;opacity:.93;max-width:760px;margin-bottom:20px}
+.hero-stats{display:flex;gap:10px;flex-wrap:wrap}
+.hstat{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:var(--radius);padding:10px 18px;min-width:96px;text-align:center}
+.hstat b{display:block;font-size:23px;line-height:1.25}
+.hstat span{font-size:11.5px;opacity:.88}
+/* 隐私声明 */
+.privacy{margin:16px 0 0;background:var(--green-bg);border:1px solid #bfe9d8;border-left:4px solid var(--green);border-radius:10px;padding:11px 15px;font-size:12.5px;color:#12674c;display:flex;gap:9px;align-items:flex-start}
+.privacy b{white-space:nowrap}
+/* 主卡 */
+.main-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-top:16px;overflow:hidden}
+.tabs{display:flex;gap:2px;padding:0 14px;border-bottom:1px solid var(--line);overflow-x:auto;background:#fafcff}
+.tab{flex:0 0 auto;border:none;background:transparent;padding:14px 16px;font-size:13.5px;font-weight:600;color:var(--ink-2);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;font-family:inherit}
+.tab:hover{color:var(--yb-blue)}
+.tab.active{color:var(--yb-blue);border-bottom-color:var(--yb-blue)}
+.content{padding:20px}
+/* 通用块 */
+.issue-head{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;padding:16px 18px;margin-bottom:16px;background:var(--yb-blue-light);border:1px solid #cfe6fa;border-left:4px solid var(--yb-blue);border-radius:10px}
+.issue-no{font-size:13px;font-weight:700;color:#fff;background:var(--yb-blue);border-radius:8px;padding:6px 12px;white-space:nowrap}
+.issue-main{flex:1;min-width:240px}
+.issue-title{font-size:18px;font-weight:700;line-height:1.45}
+.issue-sub{font-size:13px;color:var(--ink-2);margin-top:4px}
+.issue-meta{font-size:12px;color:var(--ink-3);margin-top:6px}
+.issue-badges{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.badge{font-size:12px;font-weight:600;border-radius:20px;padding:5px 12px;white-space:nowrap}
+.badge-purple{background:var(--purple-bg);color:var(--purple)}
+.badge-green{background:var(--green-bg);color:var(--green)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.grid2 .panel{margin-bottom:0}
+.panel h4{font-size:14px;font-weight:700;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.kv{display:flex;gap:10px;font-size:13px;line-height:1.8;margin-bottom:6px}
+.kv b{flex:0 0 92px;color:var(--yb-blue);font-weight:600}
+.kv span{flex:1;color:var(--ink-2)}
+.cross{margin-top:8px;font-size:13px;line-height:1.8;color:var(--yb-blue-dark);background:var(--yb-blue-light);border-radius:8px;padding:8px 10px}
+.note{font-size:12px;color:var(--ink-3);line-height:1.8;margin-top:8px}
+.text{font-size:13px;line-height:1.9;color:var(--ink-2)}
+.score-row{display:flex;align-items:center;gap:10px;font-size:13px;margin-bottom:7px}
+.score-row>span{flex:0 0 126px;color:var(--ink-2)}
+.score-row>b{flex:0 0 20px;text-align:right;color:var(--yb-blue)}
+.score-track{flex:1;height:8px;background:#edf2f8;border-radius:5px;overflow:hidden}
+.score-track i{display:block;height:100%;background:linear-gradient(90deg,#0677d1,#5ab0f5);border-radius:5px}
+.olist{margin:0;padding-left:20px;font-size:13px;line-height:1.9;color:var(--ink-2)}
+.olist li{margin-bottom:3px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tag{font-size:11.5px;border-radius:6px;padding:2px 9px;background:var(--yb-blue-light);color:var(--yb-blue)}
+.tag-red{background:var(--red-bg);color:var(--red)}
+.tag-green{background:var(--green-bg);color:var(--green)}
+.tag-purple{background:var(--purple-bg);color:var(--purple)}
+.warn{color:var(--red);font-size:12px;line-height:1.6}
+.warn-box{background:var(--red-bg);border:1px solid #f8d0d0;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.8;color:#b83232}
+.intro{background:#f7fafd;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:12.5px;line-height:1.9;color:var(--ink-2)}
+.intro-title{font-size:14px;font-weight:700;color:var(--ink);margin-bottom:4px}
+.flow{display:flex;flex-wrap:wrap;gap:8px}
+.flow-step{display:flex;align-items:center;gap:7px;font-size:12.5px;background:#f7fafd;border:1px solid var(--line);border-radius:20px;padding:6px 12px}
+.flow-step i{width:8px;height:8px;border-radius:50%;background:#cbd5e0}
+.flow-step.done{background:var(--green-bg);border-color:#bfe9d8;color:#12674c}
+.flow-step.done i{background:var(--green)}
+.flow-step.ready{background:var(--yb-blue-light);border-color:#cfe6fa;color:var(--yb-blue)}
+.flow-step.ready i{background:var(--yb-blue)}
+.flow-step em{font-style:normal;color:var(--ink-3);font-size:11.5px}
+/* 表格 */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#f7fafd;font-weight:600;color:var(--ink-2);white-space:nowrap}
+tr:hover td{background:#fafcff}
+.cur-row{background:#fffbf0}
+a{color:var(--yb-blue);text-decoration:none}
+a:hover{text-decoration:underline}
+/* 对标卡 */
+.bench-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.bench-card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column}
+.bench-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bench-name{font-size:15px;font-weight:700}
+.bench-owner{font-size:12px;color:var(--ink-3);margin:4px 0 10px}
+.bench-sec{font-size:12.5px;line-height:1.8;margin-bottom:8px}
+.bench-sec b{color:var(--yb-blue);display:block;font-size:12px}
+.bench-sec p{color:var(--ink-2);margin:2px 0 0}
+.bench-learn{background:#f7fafd;border-radius:8px;padding:8px 10px}
+.bench-link{align-self:flex-start;margin-top:auto;padding-top:8px;font-size:12.5px}
+.bench-todo{color:var(--ink-3)}
+/* 学生共创 */
+.co-demo{background:var(--amber-bg);border:1px solid #f3dfb8;border-radius:10px;padding:10px 14px;font-size:12.5px;color:#8a5a12;margin-bottom:14px}
+.vote-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;margin-bottom:9px;background:#fff}
+.vote-btn{flex:0 0 auto;border:1px solid var(--yb-blue);background:var(--yb-blue-light);color:var(--yb-blue);border-radius:8px;padding:7px 14px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.vote-btn:hover{background:var(--yb-blue);color:#fff}
+.vote-btn.voted{background:var(--green);border-color:var(--green);color:#fff}
+.vote-main{flex:1;min-width:180px}
+.vote-title{font-size:13px;font-weight:600}
+.vote-bar{height:6px;background:#edf2f8;border-radius:4px;margin-top:7px;overflow:hidden}
+.vote-bar i{display:block;height:100%;background:linear-gradient(90deg,#0677d1,#63b3ed);border-radius:4px;transition:width .3s}
+.vote-num{font-size:12px;color:var(--ink-3);white-space:nowrap}
+.co-form{display:flex;flex-direction:column;gap:10px}
+.co-form input,.co-form textarea,.co-form select{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:13px;font-family:inherit;color:var(--ink);background:#fff}
+.co-form textarea{min-height:78px;resize:vertical}
+.co-submit{align-self:flex-start;border:none;background:var(--yb-blue);color:#fff;border-radius:8px;padding:9px 20px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.co-submit:hover{background:var(--yb-blue-dark)}
+.co-msg{font-size:12.5px;color:var(--green);min-height:20px}
+.scene-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.scene-card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.scene-no{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--yb-blue);border-radius:6px;padding:2px 8px;margin-bottom:6px}
+.scene-line{font-size:13px;font-weight:600;margin-bottom:4px}
+.scene-desc{font-size:12px;color:var(--ink-3);line-height:1.7}
+.claim-btn{margin-top:8px;border:1px solid var(--yb-blue);background:#fff;color:var(--yb-blue);border-radius:7px;padding:5px 12px;font-size:12px;cursor:pointer;font-family:inherit}
+.claim-btn.claimed{background:var(--green-bg);border-color:#bfe9d8;color:#12674c;cursor:default}
+/* 页脚 */
+.foot{margin:22px 0 34px;font-size:12px;color:var(--ink-3);line-height:1.9;text-align:center}
+.foot b{color:var(--ink-2)}
+@media(max-width:820px){.grid2,.bench-grid{grid-template-columns:1fr}.brand{font-size:24px}.brand-sub{font-size:13px}.hero-badge{font-size:11px}}
+</style>
+</head>
+<body data-page-node-id="JfeKFVbG53H2VYEeKop04h">
+<div class="yb-bar" data-page-node-id="V1IMTWFRYUKHJz3i41Iv4R"><div class="wrap" data-page-node-id="B0gdHOkc8FmFb0KonK96ye">
+  <span class="yb-tag" data-page-node-id="9mHZOwPUBZHQMncUP6gFIg"><span class="yb-dot" data-page-node-id="3Z9qDcuVrFoauTcMPBHDH6">易</span> 易班轻应用 · 学生共创入口</span>
+  <span class="yb-right" data-page-node-id="R9fu1koKPoQbYn2QIEGyAQ">西北大学公共管理学院（应急管理学院） · "易"起说项目组</span>
+</div></div>
+
+<div class="hero" data-page-node-id="1JUqXspZG78NvUd7W1Fv9m"><div class="wrap" data-page-node-id="trFQ4wiAa6u7OXdFpBFjMO">
+  <div class="hero-top" data-page-node-id="Dx2qK0qtRScIB6xeHxdzTI">
+    <div class="brand" data-page-node-id="QkIAHIoCkshTsfRAYkQqlw"><span class="yi" data-page-node-id="sUyljSdRWFiAmQAeMTUAko">易</span>起说</div>
+    <div class="brand-sub" data-page-node-id="v9C0ICVOEjTFcIyNDjOrTB">易班《辅导员说》学生共创平台</div>
+    <span class="hero-badge" id="heroBadge" data-page-node-id="soaZ8bhahBQUxYf8A63R60">基于《辅导员说》精品项目策划台改造</span>
+  </div>
+  <div class="hero-desc" id="heroDesc" data-page-node-id="yvasAyoW0FMgjkuN2CoHfu">紧密贴合学生最关注的热点议题，解决急难愁盼，给出科学可行的建议和解答；覆盖从入学到毕业全流程时间节点，本科生与研究生全周期覆盖，每周一期。</div>
+  <div class="hero-stats" id="heroStats" data-page-node-id="e17L506o4EfItkOzAA33e2"></div>
+</div></div>
+
+<div class="wrap" data-page-node-id="qxJcQsbHPXo2Taj69zWAZe">
+  <div class="privacy" data-page-node-id="swHJlq2qjr57Z7Ftv0vRlt"><b data-page-node-id="Tp46zya103gzpOjL7c86w0">隐私与安全声明</b><span id="privacyNote" data-page-node-id="O5b6cO1FBv2H9YIjLNKETs"></span></div>
+  <div class="main-card" data-page-node-id="f59R1DBBHbwExt5HLSBGI6">
+    <div class="tabs" id="tabs" data-page-node-id="LILAje9zpVzrP5pszzBiby"></div>
+    <div class="content" id="content" data-page-node-id="nFk4uXlgrKnxZ1nnEnEGJd"></div>
+  </div>
+  <div class="foot" data-page-node-id="nFrPiUoUCoPyjKukGwUvFG">
+    <b data-page-node-id="6xvHC1E2H6lvGR2By0aSyE">"易"起说——易班《辅导员说》学生共创平台</b> · 易班轻应用展示／共创版<br data-page-node-id="o4ifrA5wnGog2sIXLCujcW">
+    本页为只读展示＋本机演示共创，不连接任何后台、不采集任何个人信息、不含任何真实学生数据。<br data-page-node-id="v1PM62EvMJvsqE3ADUwv6V">
+    内容对外发布须经项目负责教师确认。
+  </div>
+</div>
+
+<script id="showcase-data" type="application/json">{
+  "updatedAt": "2026-12-22",
+  "weekLabel": "2026年第52周（12.22—12.28）",
+  "issueNo": 3,
+  "privacyNote": "本展示／共创版为公开展示作品，仅含公开网络讨论、公开优质网文与选题方法论，不含任何学生姓名、学号、手机号、成绩、心理与家庭等隐私信息；学生共创交互仅在本机演示，不采集、不上传任何个人信息。对外发布内容须经项目负责教师确认。",
+  "project": {
+    "name": "辅导员说",
+    "owner": "杨琬钰 · 西北大学公共管理学院（应急管理学院）",
+    "positioning": "紧密贴合当下学生最关注的热点议题，解决学生的急难愁盼，给予科学可行的建议和解答；覆盖从入学到毕业全流程时间节点，受众从本科到研究生。",
+    "cadence": "每周一期",
+    "audience": {
+      "current": "本科大二年级、硕士研究生一年级",
+      "full": "本科生（大一至大四）＋硕士研究生（研一至研三），全周期覆盖",
+      "public": "面向本科生与研究生全周期"
+    },
+    "forms": [
+      {
+        "name": "漫画长图",
+        "best": "情绪共鸣、多场景并列、方法与流程可视化；系列辨识度最高",
+        "channel": "微信公众号／小红书／朋友圈"
+      },
+      {
+        "name": "文字推文",
+        "best": "政策解读、清单式建议、需要收藏转发的干货与求助渠道",
+        "channel": "微信公众号"
+      },
+      {
+        "name": "视频口播",
+        "best": "短平快回应、节点提醒、需要人格化陪伴与即时互动",
+        "channel": "抖音／视频号"
+      }
+    ],
+    "published": [
+      {
+        "issue": 1,
+        "title": "辅导员说｜考研之后，路才刚开始（漫画版）",
+        "form": "漫画长图",
+        "date": "2026-12-20",
+        "channel": "微信公众号",
+        "url": "https://mp.weixin.qq.com/s/HaPcichrMOs96NuyUtGeFg",
+        "topic": "考研结束后的路怎么走",
+        "note": "本次漫画长图效果非常好，确立为系列主打形式"
+      },
+      {
+        "issue": 2,
+        "title": "考研结束后，这些事儿你该做啦！最全考后行动指南来啦！",
+        "form": "视频口播",
+        "date": "2026-12-21",
+        "channel": "抖音（@一弯月）",
+        "url": "https://v.douyin.com/s5RABqK5h3A/",
+        "topic": "考研后空档期行动指南",
+        "note": "视频中已预告持续更新《辅导员说》系列"
+      }
+    ],
+    "stats": {
+      "publishedIssues": 2,
+      "formsUsed": 2,
+      "currentIssue": 3
+    }
+  },
+  "currentPlan": {
+    "issue": 3,
+    "title": "期末季「多线作战」：四六级、期末周、寒假规划，怎么稳住不内耗",
+    "subtitle": "写给大二和研一：不是要你更拼，是帮你把事排明白",
+    "form": "漫画长图",
+    "altForm": "视频口播（3分钟精简版，切条发抖音）；文字推文（附「期末优先级表＋求助渠道」可收藏清单）",
+    "formReason": "本期属于「情绪＋多场景＋方法」型选题：考场、图书馆、宿舍、刷手机对答案等场景适合用分镜并列呈现，画面共情强于说教；延续第1期验证过的漫画长图爆款形式，形成系列辨识度；长图可切片分发小红书与朋友圈。纯政策/清单型内容才优先文字推文，节点提醒型才优先视频口播，故本期以漫画长图为主、另两种为辅。",
+    "audience": "本科大二（主）、研一（次）；覆盖「学期中段—期末—寒假前」节点，向上可延伸大三、研二",
+    "timelineNode": "本科基础期／分化期交界、研一适应期第一学期末",
+    "topicSource": {
+      "calendar": "12月校历节点：期末考试周、四六级刚考完待出分、寒假前离校与实习投递窗口",
+      "online": "12月12日「四级翻译」「六级」多话题冲上热搜；12月17日高校专题研讨指出12月期末考试、四六级、考研集中叠加，学业压力、就业焦虑、情绪波动进入高发期",
+      "campus": "期末季咨询与谈心谈话中，复习安排、考后反复对答案、寒假要不要实习是集中诉求（仅线下人工参考，不录入隐私）",
+      "cross": "三者交叉点＝「期末季多线并行下的时间分配与情绪内耗」，既有校历必然性、又有网络讨论度、又对应学生真实急难愁盼"
+    },
+    "scores": {
+      "讨论度": 5,
+      "普遍性": 5,
+      "可引导性": 5,
+      "与学院工作相关性": 5,
+      "total": 20,
+      "max": 20
+    },
+    "scoreNote": "四维度均满分：四六级热搜＋期末季压力研讨印证讨论度；大二与研一同时覆盖印证普遍性；属方法引导类、口径清晰无敏感争议；直接对应学风建设、心理健康教育与学生日常事务管理三项职责。",
+    "whyNow": "本周（12.22—12.28）正处期末周与寒假规划决策窗口，四六级出分前焦虑仍在发酵；此时发布建议可被立即使用，晚了就失去时效。",
+    "keyPoints": [
+      "期末优先级矩阵：按「学分权重 × 距考试天数 × 当前掌握度」把科目排成三档，一次只推进一档，拒绝同时开五门",
+      "四六级「考完即封存」：出分前不反复对答案、不刷经验帖，把复盘统一移到出分之后，避免情绪反刍挤占复习时间",
+      "寒假「1+1+1」轻量规划：1件主线（实习／科研／备考三选一）＋1项技能＋1段休息与陪伴，目标不超过3个",
+      "大二专属：绩点与专业课、竞赛信息获取路径、第一段实习的时间窗怎么卡",
+      "研一专属：导师沟通节奏、课程与文献的平衡、开题前置准备不要提前焦虑",
+      "一次考试不定义去向：把补考、重修、下次考试、春招、复试等制度路径讲清楚，给「感觉考砸了」的同学兜底",
+      "情绪求助渠道：学院心理中心、辅导员谈心谈话预约、学校心理支持热线（发布前核对官方号码）"
+    ],
+    "outline": [
+      {
+        "no": 1,
+        "scene": "开场分镜：一个被「期末／四六级／实习／回家车票」四张便签糊满的桌面",
+        "line": "不是你不够努力，是这周的事真的挤在一起了"
+      },
+      {
+        "no": 2,
+        "scene": "误区格：刷手机对答案、五门书同时摊开、列了20条寒假计划",
+        "line": "这三件事，才是内耗的真正来源"
+      },
+      {
+        "no": 3,
+        "scene": "方法格1：三档优先级矩阵（手绘表格）",
+        "line": "先排顺序，再谈努力"
+      },
+      {
+        "no": 4,
+        "scene": "方法格2：考完即封存的信封",
+        "line": "出分前，把四六级装进信封"
+      },
+      {
+        "no": 5,
+        "scene": "方法格3：1+1+1 寒假三格",
+        "line": "三个目标，比二十个更能实现"
+      },
+      {
+        "no": 6,
+        "scene": "分众格：左边大二、右边研一，各给一条专属提醒",
+        "line": "不同阶段，各有各的关口"
+      },
+      {
+        "no": 7,
+        "scene": "收尾：辅导员坐在桌边，桌上留着一杯热水",
+        "line": "扛不住的时候，来找我聊，不用先想好怎么开口"
+      }
+    ],
+    "reference": [
+      "形式借鉴：「辅导员说」同心圆网络育人工作室的动态漫画与潮化思政思路",
+      "选题借鉴：天津理工大学网络思政名师工作室「学生投票前十大热点话题→原创作品」的问题收集—主题策划—精准供给闭环",
+      "语气借鉴：《辅导员为什么要写网文？》——好的思政网文不应增加学生心理负担，而要增强他们面对生活的底气",
+      "分众借鉴：天津理工「立足时间维度＋深耕内容深度＋提升教育效度」的分众化内容生产"
+    ],
+    "review": "口径清晰、不涉情绪敏感议题，本期无需报学院专项审核；按惯例完成内容校对，并由琬钰老师确认后发布。",
+    "keywords": [
+      "期末周",
+      "四六级",
+      "考后焦虑",
+      "寒假规划",
+      "时间管理",
+      "情绪内耗",
+      "大二",
+      "研一"
+    ],
+    "workflowStatus": [
+      {
+        "step": "选题（含每周热点扫描＋热点话题清单）",
+        "status": "done"
+      },
+      {
+        "step": "口径审核",
+        "status": "done",
+        "note": "本期不敏感，常规校对"
+      },
+      {
+        "step": "脚本与分镜",
+        "status": "ready"
+      },
+      {
+        "step": "视觉制作（漫画长图）",
+        "status": "todo"
+      },
+      {
+        "step": "琬钰老师确认后发布",
+        "status": "todo"
+      },
+      {
+        "step": "多平台分发（公众号／抖音／小红书）",
+        "status": "todo"
+      },
+      {
+        "step": "数据复盘与归档",
+        "status": "todo"
+      }
+    ]
+  },
+  "hotTopics": [
+    {
+      "topic": "期末季「多线作战」：期末考＋四六级＋寒假规划叠加，情绪波动高发",
+      "domain": "学业／情绪",
+      "channel": "微博、小红书＋校内咨询与谈心谈话",
+      "heat": "高",
+      "date": "2026-12-17",
+      "scores": {
+        "讨论度": 5,
+        "普遍性": 5,
+        "可引导性": 5,
+        "相关性": 5
+      },
+      "decision": "本期选用",
+      "review": "无需专项审核",
+      "evidence": "https://rei.hpu.edu.cn/info/1078/5979.htm"
+    },
+    {
+      "topic": "四六级「神翻译」与「读不懂题」霸榜热搜：月老、算盘、一方有难八方支援；六级作文专业术语",
+      "domain": "学业／情绪",
+      "channel": "微博、抖音、小红书",
+      "heat": "极高",
+      "date": "2026-12-12",
+      "scores": {
+        "讨论度": 5,
+        "普遍性": 4,
+        "可引导性": 5,
+        "相关性": 4
+      },
+      "decision": "并入本期素材",
+      "review": "无需专项审核",
+      "evidence": "https://www.thepaper.cn/newsDetail_forward_34686711"
+    },
+    {
+      "topic": "考研结束后的空档期怎么过：347万考生、成绩1月底公布、别把选择权全押在成绩单上",
+      "domain": "升学／就业",
+      "channel": "抖音、小红书、微博",
+      "heat": "极高",
+      "date": "2026-12-20",
+      "scores": {
+        "讨论度": 5,
+        "普遍性": 3,
+        "可引导性": 5,
+        "相关性": 4
+      },
+      "decision": "已由第1、2期覆盖，本期不重复",
+      "review": "无需专项审核",
+      "evidence": "https://cj.sina.com.cn/articles/view/2408902560/8f94efa000101g1bq"
+    },
+    {
+      "topic": "2027届毕业生预计1299万、「秋招缺口747.5万」登上微博热搜引发就业焦虑",
+      "domain": "就业／情绪",
+      "channel": "微博",
+      "heat": "极高",
+      "date": "2026-12-01",
+      "scores": {
+        "讨论度": 5,
+        "普遍性": 4,
+        "可引导性": 2,
+        "相关性": 5
+      },
+      "decision": "列入储备，暂不定题",
+      "review": "口径不清且情绪敏感，先报学院审核再跟进",
+      "evidence": "https://m.creader.com/news/page/1428932"
+    },
+    {
+      "topic": "VOGUE编辑「扶贫中」事件：求职邮件被公开、小红书发酵，青年就业焦虑与求职尊严",
+      "domain": "就业／情绪",
+      "channel": "小红书、微博、Threads",
+      "heat": "高",
+      "date": "2026-12-05",
+      "scores": {
+        "讨论度": 5,
+        "普遍性": 3,
+        "可引导性": 2,
+        "相关性": 3
+      },
+      "decision": "仅作观察，暂不定题",
+      "review": "口径不清且情绪敏感，先报学院审核再跟进",
+      "evidence": "https://nyxiaozhan.com/news/6789997/"
+    },
+    {
+      "topic": "寒假实习投递黄金期（12月—次年1月初）：空简历、实习时长、精准投递不海投",
+      "domain": "就业／学业",
+      "channel": "小红书、微博",
+      "heat": "中高",
+      "date": "2026-12-19",
+      "scores": {
+        "讨论度": 4,
+        "普遍性": 5,
+        "可引导性": 5,
+        "相关性": 5
+      },
+      "decision": "下期重点候选（大二、研一均高适配）",
+      "review": "无需专项审核",
+      "evidence": "https://k.sina.cn/article_2408902560_8f94efa000101g02v.html"
+    },
+    {
+      "topic": "「卷不动又躺不平」与内耗自救：持续高热的情绪类议题，已有《卷不动又躺不平怎么办？》等作品",
+      "domain": "情绪／人际",
+      "channel": "小红书、抖音",
+      "heat": "持续高",
+      "date": "2026-12-22",
+      "scores": {
+        "讨论度": 4,
+        "普遍性": 5,
+        "可引导性": 4,
+        "相关性": 4
+      },
+      "decision": "储备候选",
+      "review": "无需专项审核",
+      "evidence": "https://www.sizhengwang.cn/a/xcjy_wlyr/250904/2319278.shtml"
+    },
+    {
+      "topic": "算法喂养与信息辨别：「刷着手机开始怀疑一切」，网络文明与理性发声",
+      "domain": "网络思政／校园生活",
+      "channel": "微博、小红书、抖音",
+      "heat": "中",
+      "date": "2026-12-22",
+      "scores": {
+        "讨论度": 3,
+        "普遍性": 4,
+        "可引导性": 5,
+        "相关性": 5
+      },
+      "decision": "储备候选（对应网络思想政治教育职责）",
+      "review": "无需专项审核",
+      "evidence": "https://www.centv.cn/p/602459.html"
+    }
+  ],
+  "benchmarks": [
+    {
+      "name": "萌哥有话说",
+      "owner": "李萌 · 陕西科技大学",
+      "type": "辅导员思政公众号",
+      "intro": "坚持更新12年，累计发表超500万字，覆盖全国思政工作者超16万人；2023年「萌哥有话说」辅导员专业化引领工作室入选教育部首批高校辅导员名师工作室；设《萌哥有话说》《导员@你》等栏目，承担教育部高校辅导员工作精品项目（FDYJP1634）。",
+      "learn": "把学生个案写成普遍方法；栏目化＋长期连载形成个人品牌；代表作《买不到的车票》《机会来了，签不签？》《一招教你抉择是否转专业》都是「一个具体选择＋一套判断方法」的结构；「思政工作要从了解学生、理解学生开始」。",
+      "url": "https://esb.sxdaily.com.cn/pc/content/202606/14/content_2048744.html"
+    },
+    {
+      "name": "辅导员说（上海第二工业大学）",
+      "owner": "叶维明等 · 上海第二工业大学",
+      "type": "辅导员网文微平台",
+      "intro": "2015年创立，以「原创、思想、引领」为宗旨，设「辅导员说」「学生说」「每周推荐」「微思享」栏目；近4年刊发423篇原创网文，每周4篇更新（3篇原创），长期位居全国高校辅导员队伍建设微信影响指数前20。",
+      "learn": "稳定周更节奏与本系列「每周一期」完全一致；栏目矩阵＋「80后教师＋95后学生骨干」共创队伍，兼顾思想深度与学生语感；可作为本系列栏目化与学生共创的模板。",
+      "url": "https://cjzx.sspu.edu.cn/tsxm/62127.htm"
+    },
+    {
+      "name": "天津理工大学网络思政名师工作室",
+      "owner": "天津理工大学",
+      "type": "网络思政名师工作室",
+      "intro": "构建「24小时留言通道＋48小时响应」收集学生咨询上千条；开展「思政热点话题征集」，围绕学生投票选出的前十大热点话题原创作品；形成「问题收集—主题策划—精准供给」闭环；「辅导员说」系列短视频百余期；采用「立足时间维度＋深耕内容深度＋提升教育效度」分众化生产。",
+      "learn": "与本策划台机制最贴近：热点征集→定题→分众化多形式供给；代表作《卷不动又躺不平怎么办？》《你为什么要考研？》《期末成绩单「精装」指南》证明节点型＋疑问型标题有效；「解决一个问题、教育一类群体」的辐射思路可直接借鉴。",
+      "url": "https://www.sizhengwang.cn/a/xcjy_wlyr/250904/2319278.shtml"
+    },
+    {
+      "name": "「辅导员说」同心圆网络育人工作室",
+      "owner": "长春工程学院",
+      "type": "网络育人工作室／公众号",
+      "intro": "以文章、图片、短视频回应学生关切；提出「潮化思政」：动态漫画、互动视频、方言讲红色故事；倡导学生共治，成立网络文明志愿者联盟。",
+      "learn": "直接印证漫画长图／动态漫画形式的正当性；「用年轻人喜欢的方式讲道理」与本系列语气一致；《数字化时代，如何引导大学生掌握正确的上网「姿势」》是「现状与问题→破局方法」的清晰结构范本。",
+      "url": "https://mp.weixin.qq.com/s?__biz=MzAxMDUzNjkzNg==&mid=2651210617&idx=2&sn=2cdc7f3fa3835413930890db3ad79223"
+    },
+    {
+      "name": "《辅导员为什么要写网文？》",
+      "owner": "中国大学生在线 · 高校辅导员在线",
+      "type": "优质辅导员网文",
+      "intro": "从班级群短文到获第八届全国高校网络教育优秀展播作品，作者用四年回答「为什么写网文」：写网文是为了走进学生而不是教育学生服从；不是为了让学生变得听话，而是为了更好地帮助他们成长。",
+      "learn": "本系列语气定调：好的思政网文不应增加学生心理负担，而要增强他们面对生活的底气；不替学生决定人生，而是帮助他们掌握判断的方法、理解规则的意义；不塑造「标准答案」，尊重成长。",
+      "url": "https://xyh.univs.cn/a/xyh_xyh_ylnsfdy/261014/2057669.shtml"
+    },
+    {
+      "name": "《高校辅导员思政网文创作理论与实务》",
+      "owner": "中南大学出版社，2025年11月",
+      "type": "方法论专著",
+      "intro": "结合100余篇网文案例，系统回答「为何写、写什么、如何写」；含「思政网文追热点的三个层次」「取好标题的六种方法」「文章获朋友圈转发的七个诀窍」「优秀思政网文评价的四大标准」「读者代入感的六个级别」及AI赋能章节。",
+      "learn": "为本策划台提供选题与评估方法论：追热点要分层（不蹭情绪敏感热点）、标题可用疑问式与场景式、发布后用四大标准复盘迭代。",
+      "url": "https://www.zxhsd.com/kgsm/ts/2026/03/12/6708914.shtml"
+    },
+    {
+      "name": "引玉实验室",
+      "owner": "待核实",
+      "type": "用户指定关注的辅导员思政公众号",
+      "intro": "本轮公开网络检索未获得可靠的官方介绍，为避免编造信息暂不填写详情；建议琬钰老师在微信内直接检索并关注后，把栏目结构与代表作品补充进来。",
+      "learn": "待补充：重点观察其选题切入点、标题句式与图文/漫画表现形式。",
+      "url": ""
+    }
+  ],
+  "timelineMap": [
+    {
+      "stage": "本科入学适应期（大一上）",
+      "audience": "本科",
+      "nodes": "军训、资助政策、专业认知、宿舍人际、社团选择",
+      "covered": "未覆盖",
+      "suggested": "《资助政策不迷路》《第一次离家，怎么和室友相处》"
+    },
+    {
+      "stage": "本科基础期（大一下—大二上）",
+      "audience": "本科",
+      "nodes": "转专业、四六级、绩点与奖学金、社团与学业平衡",
+      "covered": "部分覆盖（四六级作为本期素材）",
+      "suggested": "《四六级之外，大二该攒下什么》"
+    },
+    {
+      "stage": "本科分化期（大二下—大三上）",
+      "audience": "本科 · 当前年级",
+      "nodes": "竞赛与科研入门、第一段实习、考研还是就业的早期判断、专业分流",
+      "covered": "未覆盖",
+      "suggested": "《寒假实习投递黄金期》《考研还是就业，不用现在就定死》"
+    },
+    {
+      "stage": "本科决策期（大三下—大四上）",
+      "audience": "本科",
+      "nodes": "考研报名、秋招、考公选调、论文开题、实习与课程冲突",
+      "covered": "未覆盖",
+      "suggested": "《秋招第一份简历》《考研报名前必查的5件事》"
+    },
+    {
+      "stage": "本科毕业期（大四下）",
+      "audience": "本科",
+      "nodes": "复试与调剂、春招、毕业论文、毕业手续、离校教育",
+      "covered": "已覆盖考研后节点（第1、2期）",
+      "suggested": "《等成绩的两个月，别只等》《离校前最后一课》"
+    },
+    {
+      "stage": "研一适应期",
+      "audience": "研究生 · 当前年级",
+      "nodes": "导师沟通、课程与文献平衡、科研节奏、研究生奖助、导学关系",
+      "covered": "部分覆盖（本期研一专属提醒）",
+      "suggested": "《研一第一个期末，和本科哪里不一样》"
+    },
+    {
+      "stage": "研二深化期",
+      "audience": "研究生",
+      "nodes": "开题、论文发表、专业实践、学术诚信、实习与科研平衡",
+      "covered": "未覆盖",
+      "suggested": "《开题前，先和导师聊清这三件事》"
+    },
+    {
+      "stage": "研三毕业期",
+      "audience": "研究生",
+      "nodes": "学位论文、就业或考博、答辩与离校",
+      "covered": "未覆盖",
+      "suggested": "《研三这一年，时间怎么排》"
+    },
+    {
+      "stage": "全周期常设议题",
+      "audience": "本科＋研究生",
+      "nodes": "心理健康与情绪、网络文明与信息辨别、消费与反诈、人际与恋爱、党团班级建设、AI素养",
+      "covered": "部分覆盖（情绪、网络思政列为储备）",
+      "suggested": "每学期至少各安排1期，与当期热点交叉后定题"
+    }
+  ],
+  "rules": {
+    "campusChannels": [
+      "私信与咨询记录",
+      "群聊提问",
+      "问卷",
+      "谈心谈话",
+      "政策节点"
+    ],
+    "campusNote": "校内渠道线索仅由琬钰老师线下人工参考，不录入系统、不联网，绝不涉及学生隐私信息。",
+    "onlineChannels": "每周固定扫描微博、抖音、小红书上关于大学生活的公开讨论（学业、就业、人际、情绪、消费、校园生活），记录热度高、诉求集中的话题，形成热点话题清单。",
+    "onlineDomains": [
+      "学业",
+      "就业",
+      "人际",
+      "情绪",
+      "消费",
+      "校园生活"
+    ],
+    "crossCheck": "校历节点 ＋ 当期网络热点 ＋ 学生实际关切，三者交叉后定题；不能只按大学时间线排选题。",
+    "dimensions": [
+      {
+        "name": "讨论度",
+        "desc": "网络讨论量与诉求集中度"
+      },
+      {
+        "name": "普遍性",
+        "desc": "覆盖学生群体广度，是否大二与研一都适用"
+      },
+      {
+        "name": "可引导性",
+        "desc": "能否给出科学可行的建议和解答，口径是否清晰"
+      },
+      {
+        "name": "与学院工作的相关性",
+        "desc": "是否对应辅导员九大职责与学院当期重点工作"
+      }
+    ],
+    "scoring": "每个维度1—5分，合计20分；优先选总分高且「可引导性」不低分的选题。",
+    "reviewPolicy": "口径不清或情绪敏感的热点，先报学院审核再跟进，不直接定题、不抢发。",
+    "formRules": "按选题适合程度挑选形式：情绪共鸣／多场景／方法可视化→漫画长图；政策解读／清单干货／需收藏转发→文字推文；节点提醒／即时互动／人格化陪伴→视频口播。可一题多形式分发，但需明确主形式。",
+    "publishPolicy": "对外发布内容发布前必须经琬钰老师确认；高风险决策只提供建议，由老师最终判断。"
+  },
+  "workflowSteps": [
+    {
+      "no": 1,
+      "name": "选题",
+      "output": "每周热点扫描动作 ＋ 热点话题清单 ＋ 三者交叉与四维度评分 ＋ 本期策划案",
+      "note": "本周新增：选题环节同步加入每周热点扫描动作和「热点话题清单」产出",
+      "status": "本周自动完成"
+    },
+    {
+      "no": 2,
+      "name": "口径审核",
+      "output": "敏感热点标注「报学院审核」",
+      "status": "自动标注＋人工把关"
+    },
+    {
+      "no": 3,
+      "name": "脚本与分镜",
+      "output": "文案脚本／漫画分镜／口播稿",
+      "status": "策划案已给出大纲"
+    },
+    {
+      "no": 4,
+      "name": "视觉制作",
+      "output": "漫画长图／推文排版／视频成片",
+      "status": "人工"
+    },
+    {
+      "no": 5,
+      "name": "发布确认",
+      "output": "琬钰老师确认后发布",
+      "status": "人工（必须）"
+    },
+    {
+      "no": 6,
+      "name": "多平台分发",
+      "output": "公众号／抖音／小红书",
+      "status": "人工"
+    },
+    {
+      "no": 7,
+      "name": "复盘归档",
+      "output": "阅读／互动数据与选题库回写",
+      "status": "人工＋下周自动化参考"
+    }
+  ],
+  "showcase": {
+    "appName": "\"易\"起说",
+    "subtitle": "易班《辅导员说》学生共创平台",
+    "basedOn": "基于《辅导员说》精品项目策划台改造",
+    "yibanEntry": "易班轻应用 · 学生共创入口",
+    "org": "西北大学公共管理学院（应急管理学院）"
+  }
+}</script>
+<script>
+const D = JSON.parse(document.getElementById('showcase-data').textContent);
+const TABS = [
+  {key:'plan', label:'本期策划'},
+  {key:'hot', label:'热点话题清单'},
+  {key:'bench', label:'对标学习库'},
+  {key:'map', label:'全流程选题地图'},
+  {key:'rules', label:'规则与流程'},
+  {key:'co', label:'学生共创'}
+];
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u => /^https?:\/\//i.test(String(u||'')) ? String(u) : '';
+const panel = (t, inner) => `<div class="panel"><h4>${t}</h4>${inner}</div>`;
+const scoreBar = (v,n) => `<div class="score-row"><span>${esc(n)}</span><div class="score-track"><i style="width:${Math.min(100,(Number(v)||0)/5*100)}%"></i></div><b>${v}</b></div>`;
+
+// 共创演示状态（仅内存，刷新即清空，不存储、不联网）
+const coVotes = {};
+const coIdeas = [];
+const coClaims = {};
+const baseVotes = [42,36,28,21,17,13,9,6];
+
+function renderPlan(d){
+  const p=d.currentPlan, s=p.scores||{}, src=p.topicSource||{};
+  return `<div class="issue-head">
+    <div class="issue-no">第 ${p.issue} 期</div>
+    <div class="issue-main">
+      <div class="issue-title">${esc(p.title)}</div>
+      <div class="issue-sub">${esc(p.subtitle||'')}</div>
+      <div class="issue-meta">受众：${esc(p.audience||'')} ｜ 时间节点：${esc(p.timelineNode||'')}</div>
+    </div>
+    <div class="issue-badges"><span class="badge badge-purple">主形式：${esc(p.form)}</span><span class="badge badge-green">四维度 ${s.total||0}/${s.max||20} 分</span></div>
+  </div>
+  <div class="grid2">
+    ${panel('三者交叉 · 为什么定这个题', `<div class="kv"><b>校历节点</b><span>${esc(src.calendar||'')}</span></div><div class="kv"><b>当期网络热点</b><span>${esc(src.online||'')}</span></div><div class="kv"><b>学生实际关切</b><span>${esc(src.campus||'')}</span></div><div class="cross">交叉结论：${esc(src.cross||'')}</div>`)}
+    ${panel('四维度评分', ['讨论度','普遍性','可引导性','与学院工作相关性'].map(k=>scoreBar(s[k]||0,k)).join('')+`<div class="note">${esc(p.scoreNote||'')}</div>`)}
+  </div>
+  <div class="grid2">
+    ${panel('为什么是现在', `<div class="text">${esc(p.whyNow||'')}</div>`)}
+    ${panel('形式选择与理由', `<div class="text">${esc(p.formReason||'')}</div><div class="note"><b>备选形式：</b>${esc(p.altForm||'')}</div>`)}
+  </div>
+  ${panel(`核心建议要点（${(p.keyPoints||[]).length} 条，科学可行）`, `<ol class="olist">${(p.keyPoints||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`)}
+  ${panel('内容大纲 / 漫画分镜', `<div class="tw"><table><thead><tr><th>序号</th><th>场景</th><th>关键一句话</th></tr></thead><tbody>${(p.outline||[]).map(o=>`<tr><td>${o.no}</td><td>${esc(o.scene)}</td><td>${esc(o.line)}</td></tr>`).join('')}</tbody></table></div>`)}
+  <div class="grid2">
+    ${panel('本期对标借鉴', `<ul class="olist">${(p.reference||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`)}
+    ${panel('审核与发布口径', `<div class="text">${esc(p.review||'')}</div><div class="tags">${(p.keywords||[]).map(k=>`<span class="tag">${esc(k)}</span>`).join('')}</div>`)}
+  </div>
+  ${panel('生产流程进度', `<div class="flow">${(p.workflowStatus||[]).map(w=>`<div class="flow-step ${w.status}"><i></i><span>${esc(w.step)}</span><em>${w.status==='done'?'已完成':w.status==='ready'?'已就绪':'待办'}</em></div>`).join('')}</div>`)}
+  `;
+}
+function renderHot(d){
+  const list=d.hotTopics||[], r=d.rules||{};
+  return `<div class="intro"><div class="intro-title">本周热点话题清单（${list.length} 条）</div><div>${esc(r.onlineChannels||'')}</div><div>扫描领域：${(r.onlineDomains||[]).join('、')} ｜ 定题口径：${esc(r.crossCheck||'')}</div></div>
+  <div class="tw"><table><thead><tr><th>热点话题</th><th>领域</th><th>渠道</th><th>热度</th><th>日期</th><th>讨论度</th><th>普遍性</th><th>可引导性</th><th>相关性</th><th>决策</th><th>审核口径</th><th>来源</th></tr></thead><tbody>${list.map(t=>{
+    const s=t.scores||{}, sens=String(t.review||'').includes('报学院审核');
+    return `<tr><td style="min-width:220px;white-space:normal"><b>${esc(t.topic)}</b></td><td>${esc(t.domain)}</td><td>${esc(t.channel)}</td><td><span class="tag ${t.heat==='极高'||t.heat==='高'?'tag-red':''}">${esc(t.heat)}</span></td><td>${esc(t.date)}</td><td>${s['讨论度']||'-'}</td><td>${s['普遍性']||'-'}</td><td>${s['可引导性']||'-'}</td><td>${s['相关性']||'-'}</td><td style="white-space:normal;min-width:120px">${esc(t.decision)}</td><td style="white-space:normal;min-width:130px">${sens?`<span class="warn">${esc(t.review)}</span>`:esc(t.review)}</td><td>${safeUrl(t.evidence)?`<a href="${esc(safeUrl(t.evidence))}" target="_blank" rel="noopener noreferrer">原文 ↗</a>`:'—'}</td></tr>`;
+  }).join('')}</tbody></table></div>`;
+}
+function renderBench(d){
+  return `<div class="intro"><div class="intro-title">对标学习库（${(d.benchmarks||[]).length} 个账号／作品／方法论）</div><div>每周检索《辅导员说》相关优质推文、辅导员思政公众号与优质辅导员网文，学习借鉴后打造个人优质内容。</div></div>
+  <div class="bench-grid">${(d.benchmarks||[]).map(b=>`<div class="bench-card"><div class="bench-head"><span class="bench-name">${esc(b.name)}</span><span class="tag">${esc(b.type)}</span></div><div class="bench-owner">${esc(b.owner||'')}</div><div class="bench-sec"><b>简介</b><p>${esc(b.intro||'')}</p></div><div class="bench-sec bench-learn"><b>可借鉴</b><p>${esc(b.learn||'')}</p></div>${safeUrl(b.url)?`<a class="bench-link" href="${esc(safeUrl(b.url))}" target="_blank" rel="noopener noreferrer">打开原文 ↗</a>`:'<span class="bench-link bench-todo">待补充核实</span>'}</div>`).join('')}</div>`;
+}
+function renderMap(d){
+  return `<div class="intro"><div class="intro-title">从入学到毕业 · 全流程选题地图</div><div>受众从本科到研究生；选题与当期网络热点、学生实际关切交叉，标「当前年级」的行优先安排。</div></div>
+  <div class="tw"><table><thead><tr><th>阶段</th><th>受众</th><th>关键时间节点／议题</th><th>覆盖状态</th><th>建议选题</th></tr></thead><tbody>${(d.timelineMap||[]).map(x=>{
+    const cur=String(x.audience||'').includes('当前年级'), cov=String(x.covered||'').startsWith('已覆盖');
+    return `<tr class="${cur?'cur-row':''}"><td style="min-width:170px"><b>${esc(x.stage)}</b>${cur?'<span class="tag tag-red" style="margin-left:6px">当前年级</span>':''}</td><td>${esc(x.audience)}</td><td style="white-space:normal;min-width:200px">${esc(x.nodes)}</td><td><span class="tag ${cov?'tag-green':''}">${esc(x.covered)}</span></td><td style="white-space:normal;min-width:200px">${esc(x.suggested)}</td></tr>`;
+  }).join('')}</tbody></table></div>`;
+}
+function renderRules(d){
+  const r=d.rules||{};
+  return `<div class="grid2">
+    ${panel('校内渠道（仅线下人工参考）', `<div class="tags">${(r.campusChannels||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div><div class="note">${esc(r.campusNote||'')}</div>`)}
+    ${panel('网络渠道（每周固定扫描）', `<div class="text">${esc(r.onlineChannels||'')}</div><div class="tags">${(r.onlineDomains||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>`)}
+  </div>
+  <div class="grid2">
+    ${panel('筛选规则 · 三者交叉', `<div class="text">${esc(r.crossCheck||'')}</div><div class="note">${esc(r.scoring||'')}</div>`)}
+    ${panel('四维度定题', (r.dimensions||[]).map(x=>`<div class="kv"><b>${esc(x.name)}</b><span>${esc(x.desc)}</span></div>`).join(''))}
+  </div>
+  <div class="grid2">
+    ${panel('审核口径', `<div class="warn-box">${esc(r.reviewPolicy||'')}</div><div class="note">发布规则：${esc(r.publishPolicy||'')}</div>`)}
+    ${panel('形式挑选规则', `<div class="text">${esc(r.formRules||'')}</div>`)}
+  </div>
+  ${panel('生产流程（选题环节含每周热点扫描与热点话题清单产出）', `<div class="tw"><table><thead><tr><th>环节</th><th>名称</th><th>产出物</th><th>说明</th><th>状态</th></tr></thead><tbody>${(d.workflowSteps||[]).map(w=>`<tr><td>${w.no}</td><td><b>${esc(w.name)}</b></td><td style="white-space:normal;min-width:180px">${esc(w.output)}</td><td style="white-space:normal">${esc(w.note||'—')}</td><td>${esc(w.status)}</td></tr>`).join('')}</tbody></table></div>`)}
+  <p class="note">${esc(d.privacyNote||'')}</p>`;
+}
+function renderCo(d){
+  const list=(d.hotTopics||[]).slice(0,8);
+  const maxV=Math.max(...baseVotes);
+  return `<div class="co-demo"><b>共创演示区说明：</b>以下投票、选题投稿与分镜认领均为<b>本机演示交互</b>，结果只存在于当前页面内存，刷新即清空；不连接服务器、不使用 Cookie／本地存储、不采集姓名、学号、手机号或任何个人信息。真实共创由项目组定期线下汇总。</div>
+  ${panel('你最关心哪个话题？给下期选题投一票', list.map((t,i)=>{
+    const n=baseVotes[i]+(coVotes[i]||0), voted=!!coVotes[i];
+    return `<div class="vote-item"><button class="vote-btn ${voted?'voted':''}" onclick="doVote(${i})">${voted?'已投票':'投一票'}</button><div class="vote-main"><div class="vote-title">${esc(t.topic)}</div><div class="vote-bar"><i style="width:${Math.round(n/maxV*100)}%"></i></div></div><div class="vote-num">${n} 票 · ${esc(t.domain)}</div></div>`;
+  }).join(''))}
+  <div class="grid2">
+    ${panel('投稿一个你想让「辅导员说」回应的问题', `<div class="co-form">
+      <input id="coTitle" placeholder="一句话说清你关心的话题（如：寒假实习怎么找）">
+      <select id="coForm"><option value="漫画长图">漫画长图</option><option value="文字推文">文字推文</option><option value="视频口播">视频口播</option><option value="不限，交给策划台">不限，交给策划台</option></select>
+      <textarea id="coDetail" placeholder="补充背景或你的困惑（请勿填写姓名、学号等个人信息）"></textarea>
+      <button class="co-submit" onclick="submitIdea()">提交选题建议（演示）</button>
+      <div class="co-msg" id="coMsg"></div>
+    </div>
+    ${coIdeas.length?`<div class="note"><b>本机已提交的演示建议：</b>${coIdeas.map(x=>`<div>· ${esc(x)}</div>`).join('')}</div>`:''}`)}
+    ${panel('认领一格分镜，一起把本期内容做出来', `<div class="scene-grid">${(d.currentPlan.outline||[]).map(o=>{
+      const c=!!coClaims[o.no];
+      return `<div class="scene-card"><span class="scene-no">分镜 ${o.no}</span><div class="scene-line">${esc(o.line)}</div><div class="scene-desc">${esc(o.scene)}</div><button class="claim-btn ${c?'claimed':''}" onclick="claimScene(${o.no})">${c?'已认领（演示）':'认领这一格'}</button></div>`;
+    }).join('')}</div>`)}
+  </div>`;
+}
+function doVote(i){ if(coVotes[i])return; coVotes[i]=1; renderTab('co'); }
+function claimScene(no){ if(coClaims[no])return; coClaims[no]=1; renderTab('co'); }
+function submitIdea(){
+  const t=document.getElementById('coTitle').value.trim();
+  const f=document.getElementById('coForm').value;
+  const det=document.getElementById('coDetail').value.trim();
+  const msg=document.getElementById('coMsg');
+  if(!t){ msg.style.color='#d64545'; msg.textContent='请先写一句话话题'; return; }
+  if(/[0-9]{8,}|1[3-9][0-9]{9}/.test(t+det)){ msg.style.color='#d64545'; msg.textContent='请勿填写学号、手机号等个人信息'; return; }
+  coIdeas.push(`「${t}」（倾向：${f}）`);
+  msg.style.color='#0f9d6e'; msg.textContent='已收到你的演示建议，刷新后清空；真实投稿由项目组线下汇总。';
+  document.getElementById('coTitle').value=''; document.getElementById('coDetail').value='';
+}
+function renderTab(key){
+  const c=document.getElementById('content');
+  const fn={plan:renderPlan,hot:renderHot,bench:renderBench,map:renderMap,rules:renderRules,co:renderCo}[key];
+  c.innerHTML=fn?fn(D):'';
+  document.querySelectorAll('#tabs .tab').forEach(t=>t.classList.toggle('active',t.dataset.key===key));
+}
+function init(){
+  document.getElementById('privacyNote').textContent=D.privacyNote||'';
+  document.getElementById('heroDesc').textContent=D.project.positioning;
+  const hs=D.project.stats||{};
+  document.getElementById('heroStats').innerHTML=`
+    <div class="hstat"><b>${hs.publishedIssues||0}</b><span>已发布期数</span></div>
+    <div class="hstat"><b>${D.issueNo||0}</b><span>本期期号</span></div>
+    <div class="hstat"><b>${(D.hotTopics||[]).length}</b><span>本周热点</span></div>
+    <div class="hstat"><b>${(D.benchmarks||[]).length}</b><span>对标账号／作品</span></div>`;
+  document.getElementById('tabs').innerHTML=TABS.map((t,i)=>`<button class="tab ${i===0?'active':''}" data-key="${t.key}" onclick="renderTab('${t.key}')">${t.label}</button>`).join('');
+  renderTab('plan');
+}
+init();
+</script>
+</body>
+</html>
