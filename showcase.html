@@ -147,6 +147,14 @@ a:hover{text-decoration:underline}
 .thought-list>b{display:block;margin-bottom:8px;color:#1a2b3c}
 .thought-card{background:#f7fbff;border:1px solid #e3ecf7;border-left:3px solid #0677d1;border-radius:8px;padding:9px 12px;margin-bottom:8px;color:#2d4158;line-height:1.7}
 .student-section-gap{height:26px}
+/* 真实匿名投票入口 */
+.realvote-card{background:linear-gradient(135deg,#0a63bd 0%,#0677d1 55%,#2a9be8 100%);border-radius:12px;padding:16px 18px;margin-bottom:14px;color:#fff;box-shadow:0 4px 14px rgba(6,119,209,.18)}
+.realvote-head{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;margin-bottom:6px}
+.realvote-tag{background:rgba(255,255,255,.22);border-radius:6px;padding:2px 8px;font-size:11px;font-weight:600}
+.realvote-hint{font-size:12px;color:#e4f1ff;line-height:1.7;margin-bottom:12px}
+.realvote-btn{display:inline-block;background:#fff;color:#0a63bd;border:none;border-radius:8px;padding:9px 22px;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;font-family:inherit}
+.realvote-btn:hover{background:#eef6ff}
+.realvote-todo{background:rgba(255,255,255,.18);border-radius:8px;padding:8px 12px;font-size:12px;color:#fff;line-height:1.6}
 </style>
 </head>
 <body data-page-node-id="JfeKFVbG53H2VYEeKop04h">
@@ -797,11 +805,24 @@ const coThoughts = [
   '想对辅导员说：其实不是不努力，是信息太杂不知道先抓哪个，能不能出个「一周只做三件事」的清单？',
   '建议加一小段「寒假怎么和爸妈沟通实习／考研安排」，这块身边好多同学在纠结。'
 ];
+function realVoteCard(d){
+  const rv=(d.showcase||{}).realVote||{};
+  const url=safeUrl(rv.url);
+  const title=rv.title||'参与本期真实投票（匿名）';
+  const hint=rv.hint||'不填姓名、学号、手机号；投票结果供项目组汇总，下期主题由票数最高的话题确定。';
+  return `<div class="realvote-card">
+    <div class="realvote-head"><span class="realvote-tag">正式投票</span>${esc(title)}</div>
+    <div class="realvote-hint">${esc(hint)}</div>
+    ${url?`<a class="realvote-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">去投票 ›</a>`
+        :`<div class="realvote-todo">真实投票入口待项目组开放；开放前可先体验下方演示投票，或直接在「写下你想说的话」里留言。</div>`}
+  </div>`;
+}
 function coAreaHTML(d){
   const list=(d.hotTopics||[]).slice(0,8);
   const maxV=Math.max(...baseVotes);
-  return `<div class="co-demo"><b>共创演示区说明：</b>以下投票、选题投稿与想法交流均为<b>本机演示交互</b>，结果只存在于当前页面内存，刷新即清空；不连接服务器、不使用 Cookie／本地存储、不采集姓名、学号、手机号或任何个人信息。真实共创由项目组定期线下汇总。</div>
-  ${panel('① 你最关心哪个话题？给下期选题投一票', list.map((t,i)=>{
+  return realVoteCard(d)
+  + `<div class="co-demo"><b>共创演示区说明：</b>下方投票、选题投稿与想法交流均为<b>本机演示交互</b>，结果只存在于当前页面内存，刷新即清空；不连接服务器、不使用 Cookie／本地存储、不采集姓名、学号、手机号或任何个人信息。真实投票请点上方「正式投票」入口（匿名），结果由项目组汇总后定题。</div>
+  ${panel('① 你最关心哪个话题？给下期选题投一票（演示）', list.map((t,i)=>{
     const n=baseVotes[i]+(coVotes[i]||0), voted=!!coVotes[i];
     return `<div class="vote-item"><button class="vote-btn ${voted?'voted':''}" onclick="doVote(${i})">${voted?'已投票':'投一票'}</button><div class="vote-main"><div class="vote-title">${esc(t.topic)}</div><div class="vote-bar"><i style="width:${Math.round(n/maxV*100)}%"></i></div></div><div class="vote-num">${n} 票 · ${esc(t.domain)}</div></div>`;
   }).join(''))}
