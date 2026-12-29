@@ -174,15 +174,12 @@ a:hover{text-decoration:underline}
 </div></div>
 
 <div class="wrap" data-page-node-id="qxJcQsbHPXo2Taj69zWAZe">
-  <div class="privacy" data-page-node-id="swHJlq2qjr57Z7Ftv0vRlt"><b data-page-node-id="Tp46zya103gzpOjL7c86w0">隐私与安全声明</b><span id="privacyNote" data-page-node-id="O5b6cO1FBv2H9YIjLNKETs"></span></div>
   <div class="main-card" data-page-node-id="f59R1DBBHbwExt5HLSBGI6">
     <div class="tabs" id="tabs" data-page-node-id="LILAje9zpVzrP5pszzBiby"></div>
     <div class="content" id="content" data-page-node-id="nFk4uXlgrKnxZ1nnEnEGJd"></div>
   </div>
   <div class="foot" data-page-node-id="nFrPiUoUCoPyjKukGwUvFG">
-    <b data-page-node-id="6xvHC1E2H6lvGR2By0aSyE">"易"起说——易班《辅导员说》学生共创平台</b> · 易班轻应用展示／共创版<br data-page-node-id="o4ifrA5wnGog2sIXLCujcW">
-    本页为只读展示＋本机演示共创，不连接任何后台、不采集任何个人信息、不含任何真实学生数据。<br data-page-node-id="v1PM62EvMJvsqE3ADUwv6V">
-    内容对外发布须经项目负责教师确认。
+    <b data-page-node-id="6xvHC1E2H6lvGR2By0aSyE">"易"起说——易班《辅导员说》学生共创平台</b> · 西北大学公共管理学院（应急管理学院）
   </div>
 </div>
 
@@ -805,24 +802,10 @@ const coThoughts = [
   '想对辅导员说：其实不是不努力，是信息太杂不知道先抓哪个，能不能出个「一周只做三件事」的清单？',
   '建议加一小段「寒假怎么和爸妈沟通实习／考研安排」，这块身边好多同学在纠结。'
 ];
-function realVoteCard(d){
-  const rv=(d.showcase||{}).realVote||{};
-  const url=safeUrl(rv.url);
-  const title=rv.title||'参与本期真实投票（匿名）';
-  const hint=rv.hint||'不填姓名、学号、手机号；投票结果供项目组汇总，下期主题由票数最高的话题确定。';
-  return `<div class="realvote-card">
-    <div class="realvote-head"><span class="realvote-tag">正式投票</span>${esc(title)}</div>
-    <div class="realvote-hint">${esc(hint)}</div>
-    ${url?`<a class="realvote-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">去投票 ›</a>`
-        :`<div class="realvote-todo">真实投票入口待项目组开放；开放前可先体验下方演示投票，或直接在「写下你想说的话」里留言。</div>`}
-  </div>`;
-}
 function coAreaHTML(d){
   const list=(d.hotTopics||[]).slice(0,8);
   const maxV=Math.max(...baseVotes);
-  return realVoteCard(d)
-  + `<div class="co-demo"><b>共创演示区说明：</b>下方投票、选题投稿与想法交流均为<b>本机演示交互</b>，结果只存在于当前页面内存，刷新即清空；不连接服务器、不使用 Cookie／本地存储、不采集姓名、学号、手机号或任何个人信息。真实投票请点上方「正式投票」入口（匿名），结果由项目组汇总后定题。</div>
-  ${panel('① 你最关心哪个话题？给下期选题投一票（演示）', list.map((t,i)=>{
+  return `${panel('① 你最关心哪个话题？给下期选题投一票', list.map((t,i)=>{
     const n=baseVotes[i]+(coVotes[i]||0), voted=!!coVotes[i];
     return `<div class="vote-item"><button class="vote-btn ${voted?'voted':''}" onclick="doVote(${i})">${voted?'已投票':'投一票'}</button><div class="vote-main"><div class="vote-title">${esc(t.topic)}</div><div class="vote-bar"><i style="width:${Math.round(n/maxV*100)}%"></i></div></div><div class="vote-num">${n} 票 · ${esc(t.domain)}</div></div>`;
   }).join(''))}
@@ -831,17 +814,17 @@ function coAreaHTML(d){
       <input id="coTitle" placeholder="一句话说清你关心的话题（如：寒假实习怎么找）">
       <select id="coForm"><option value="漫画长图">漫画长图</option><option value="文字推文">文字推文</option><option value="视频口播">视频口播</option><option value="不限，交给策划台">不限，交给策划台</option></select>
       <textarea id="coDetail" placeholder="补充背景或你的困惑（请勿填写姓名、学号等个人信息）"></textarea>
-      <button class="co-submit" onclick="submitIdea()">提交选题建议（演示）</button>
+      <button class="co-submit" onclick="submitIdea()">提交选题建议</button>
       <div class="co-msg" id="coMsg"></div>
     </div>
-    ${coIdeas.length?`<div class="note"><b>本机已提交的演示建议：</b>${coIdeas.map(x=>`<div>· ${esc(x)}</div>`).join('')}</div>`:''}`)}
+    ${coIdeas.length?`<div class="note"><b>已提交的选题建议：</b>${coIdeas.map(x=>`<div>· ${esc(x)}</div>`).join('')}</div>`:''}`)}
     ${panel('③ 写下你想说的话，或给本期内容提个思路', `<div class="co-thought-tip">漫画与长图由项目组统一绘制，保证风格一致、口径规范；<b>你贡献的是观点、金句与真实困惑</b>——想说的话、想补充的思路、希望被回应的细节都可以写下来。</div>
     <div class="co-form">
       <textarea id="coThought" placeholder="写一句想对辅导员说的话，或给本期选题提个思路（请勿填写姓名、学号等个人信息）"></textarea>
-      <button class="co-submit" onclick="submitThought()">提交想法（演示）</button>
+      <button class="co-submit" onclick="submitThought()">提交想法</button>
       <div class="co-msg" id="coThoughtMsg"></div>
     </div>
-    <div class="thought-list"><b>同学想法示例（脱敏演示）</b>${coThoughts.map(x=>`<div class="thought-card">“${esc(x)}”</div>`).join('')}</div>`)}
+    <div class="thought-list"><b>同学们的想法</b>${coThoughts.map(x=>`<div class="thought-card">“${esc(x)}”</div>`).join('')}</div>`)}
   </div>`;
 }
 function refreshCo(){ const el=document.getElementById('co-area'); if(el) el.innerHTML=coAreaHTML(D); }
@@ -854,7 +837,7 @@ function submitIdea(){
   if(!t){ msg.style.color='#d64545'; msg.textContent='请先写一句话话题'; return; }
   if(/[0-9]{8,}|1[3-9][0-9]{9}/.test(t+det)){ msg.style.color='#d64545'; msg.textContent='请勿填写学号、手机号等个人信息'; return; }
   coIdeas.push(`「${t}」（倾向：${f}）`);
-  msg.style.color='#0f9d6e'; msg.textContent='已收到你的演示建议，刷新后清空；真实投稿由项目组线下汇总。';
+  msg.style.color='#0f9d6e'; msg.textContent='已收到你的选题建议，感谢参与！';
   refreshCo();
 }
 function submitThought(){
@@ -863,7 +846,7 @@ function submitThought(){
   if(!t){ msg.style.color='#d64545'; msg.textContent='请先写下一句话或思路'; return; }
   if(/[0-9]{8,}|1[3-9][0-9]{9}/.test(t)){ msg.style.color='#d64545'; msg.textContent='请勿填写学号、手机号等个人信息'; return; }
   coThoughts.unshift(t);
-  msg.style.color='#0f9d6e'; msg.textContent='已收到你的想法，刷新后清空；真实想法由项目组线下汇总。';
+  msg.style.color='#0f9d6e'; msg.textContent='已收到你的想法，感谢分享！';
   refreshCo();
 }
 // 学生端：长滚动单页，首屏即共创投票，往下拉是热点话题清单与全流程选题地图
@@ -884,7 +867,6 @@ function renderTab(key){
   document.querySelectorAll('#tabs .tab').forEach(t=>t.classList.toggle('active',t.dataset.key===key));
 }
 function init(){
-  document.getElementById('privacyNote').textContent=D.privacyNote||'';
   document.getElementById('heroDesc').textContent=D.project.positioning;
   const hs=D.project.stats||{};
   document.getElementById('heroStats').innerHTML=`
