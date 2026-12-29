@@ -118,11 +118,11 @@ a:hover{text-decoration:underline}
 .vote-btn{flex:0 0 auto;border:1px solid var(--yb-blue);background:var(--yb-blue-light);color:var(--yb-blue);border-radius:8px;padding:7px 14px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
 .vote-btn:hover{background:var(--yb-blue);color:#fff}
 .vote-btn.voted{background:var(--green);border-color:var(--green);color:#fff}
-.vote-main{flex:1;min-width:180px}
+.vote-main{flex:1;min-width:0}
 .vote-title{font-size:13px;font-weight:600}
 .vote-bar{height:6px;background:#edf2f8;border-radius:4px;margin-top:7px;overflow:hidden}
 .vote-bar i{display:block;height:100%;background:linear-gradient(90deg,#0677d1,#63b3ed);border-radius:4px;transition:width .3s}
-.vote-num{font-size:12px;color:var(--ink-3);white-space:nowrap}
+.vote-num{font-size:12px;color:var(--ink-3);margin-top:6px;text-align:right}
 .co-form{display:flex;flex-direction:column;gap:10px}
 .co-form input,.co-form textarea,.co-form select{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:13px;font-family:inherit;color:var(--ink);background:#fff}
 .co-form textarea{min-height:78px;resize:vertical}
@@ -807,7 +807,7 @@ function coAreaHTML(d){
   const maxV=Math.max(...baseVotes);
   return `${panel('① 你最关心哪个话题？给下期选题投一票', list.map((t,i)=>{
     const n=baseVotes[i]+(coVotes[i]||0), voted=!!coVotes[i];
-    return `<div class="vote-item"><button class="vote-btn ${voted?'voted':''}" onclick="doVote(${i})">${voted?'已投票':'投一票'}</button><div class="vote-main"><div class="vote-title">${esc(t.topic)}</div><div class="vote-bar"><i style="width:${Math.round(n/maxV*100)}%"></i></div></div><div class="vote-num">${n} 票 · ${esc(t.domain)}</div></div>`;
+    return `<div class="vote-item"><button class="vote-btn ${voted?'voted':''}" onclick="doVote(${i})">${voted?'已投票':'投一票'}</button><div class="vote-main"><div class="vote-title">${esc(t.topic)}</div><div class="vote-bar"><i style="width:${Math.round(n/maxV*100)}%"></i></div><div class="vote-num">${n} 票 · ${esc(t.domain)}</div></div></div>`;
   }).join(''))}
   <div class="grid2">
     ${panel('② 投稿一个你想让「辅导员说」回应的问题', `<div class="co-form">
