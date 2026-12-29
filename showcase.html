@@ -875,8 +875,10 @@ function init(){
     document.getElementById('ybTagText').textContent='后台策划组视图 · 本期策划决策与规则（不对外发布）';
     document.getElementById('heroBadge').textContent='后台策划组视图 · 供选题策划组使用';
     const tb=document.getElementById('tabs'); tb.style.display='';
-    tb.innerHTML=ADMIN_TABS.map((t,i)=>`<button class="tab ${i===0?'active':''}" data-key="${t.key}" onclick="renderTab('${t.key}')">${t.label}</button>`).join('');
-    renderTab('plan');
+    const initTab = new URLSearchParams(location.search).get('tab');
+    const startKey = ADMIN_TABS.some(t=>t.key===initTab) ? initTab : 'plan';
+    tb.innerHTML=ADMIN_TABS.map(t=>`<button class="tab ${t.key===startKey?'active':''}" data-key="${t.key}" onclick="renderTab('${t.key}')">${t.label}</button>`).join('');
+    renderTab(startKey);
   } else {
     document.getElementById('ybTagText').textContent='易班轻应用 · 学生共创入口';
     document.getElementById('heroBadge').textContent='学生端 · 投票共创 × 热点话题';
