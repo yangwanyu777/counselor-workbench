@@ -1829,7 +1829,7 @@ async function showStudentDetail(id) {
   const allAssess = await dbGetAll('assessments');
   const assessments = allAssess.filter(a => String(a.studentId) === String(id));
   // 该生获奖记录
-  const allAwards = await dbGetAll('awards');
+  const allAwards = cleanAwards(await dbGetAll('awards'));
   const awards = allAwards.filter(a => String(a.studentId) === String(id));
 
   // 综测每学年排名：优先用导入的排名，无则按总分临时算
@@ -3637,6 +3637,34 @@ async function exportAssessmentRanking() {
 const AWARD_LEVELS = ['国家级', '省部级', '校级', '院级'];
 const AWARD_TYPES = ['个人', '集体'];
 
+// 「没填 / 无」都表示没有获奖：统一判定，用于导入过滤与历史占位记录清理
+const NO_AWARD_VALUES = new Set(['无','没有','暂无','无获奖','无奖项','未获奖','未获得','未获','无获奖情况','无相关获奖','否','空','不适用','未填写','未填','无记录','无此项','待补充','待填','none','na','n/a','null','0']);
+function isNoAward(v) {
+  let s = String(v == null ? '' : v).replace(/[\s\u3000]/g, '').toLowerCase();
+  // 去掉包裹括号与首尾标点（兼容「无。」「无/」「（无）」「/」等写法）
+  s = s.replace(/^[（(【\[]+/, '').replace(/[)）】\]]+$/, '')
+       .replace(/^[。．,，、；;：:！!?？·\-—－/／\\.]+/, '')
+       .replace(/[。．,，、；;：:！!?？·\-—－/／\\.]+$/, '');
+  if (!s) return true;
+  return NO_AWARD_VALUES.has(s);
+}
+// 是否为一条真实有效的获奖记录（空级别不误杀，仅明确写「无」才排除）
+function isRealAward(a) {
+  if (!a) return false;
+  if (isNoAward(a.awardName)) return false;
+  const lv = String(a.awardLevel == null ? '' : a.awardLevel).trim();
+  if (lv && isNoAward(lv)) return false;
+  return true;
+}
+// 统一过滤：所有读取/统计/展示/导出入口都走这里
+function cleanAwards(list) { return (list || []).filter(isRealAward); }
+// 读取获奖库并顺带清理历史占位记录（导入早期版本生成的「无」记录）
+async function loadAwards() {
+  const all = await dbGetAll('awards');
+  for (const a of all) { if (!isRealAward(a) && a && a.id != null) await dbDelete('awards', a.id); }
+  return cleanAwards(all);
+}
+
 // 触发获奖 Excel 导入（复用全局 fileInput）
 function triggerAwardImport() {
   state.fileImportCallback = handleAwardImport;
@@ -3664,15 +3692,17 @@ function handleAwardDrop(event) {
 // 解析获奖单元格里的多行文本，如：
 // "1.2022年12月：\"你最珍贵\"公益奖先进个人\n2.2023年6月：一等奖学金"
 function parseAwardCellText(text) {
-  if (!text || !String(text).trim()) return [];
+  // 「没填」或整格写「无」都表示没有获奖，不生成任何记录
+  if (isNoAward(text)) return [];
   const raw = String(text).replace(/\r/g, '\n');
   // 按换行或「序号.」拆分成多条
   const parts = raw.split(/\n+/).map(s => s.trim()).filter(Boolean);
   const results = [];
   for (let p of parts) {
+    if (isNoAward(p)) continue;
     // 去掉开头序号（1. / 1、/ (1) / ① 等）
     p = p.replace(/^\s*[(（]?\d+[)）.、．]?\s*/, '').trim();
-    if (!p) continue;
+    if (isNoAward(p)) continue;
     // 提取日期：2022年12月 / 2022-12 / 2022.12 / 2022年
     let date = '';
     let name = p;
@@ -3684,6 +3714,7 @@ function parseAwardCellText(text) {
     }
     // 去掉奖项名末尾多余的标点
     name = name.replace(/[；;]+$/, '').trim();
+    if (isNoAward(name)) continue;   // 去掉日期后只剩「无」，视为没有
     if (!name) name = p;
     results.push({ awardName: name, awardDate: date });
   }
@@ -3751,7 +3782,7 @@ async function handleAwardImport(file) {
     }
 
     // 批量写入
-    if (state.awards == null) state.awards = await dbGetAll('awards');
+    if (state.awards == null) state.awards = await loadAwards();
     const toAdd = [], toUpdate = [];
     const existList = await dbGetAll('awards');
     const existByKey = {};
@@ -3773,7 +3804,7 @@ async function handleAwardImport(file) {
     let msg = `导入完成（${academicYear} · ${format}）：新增 ${toAdd.length} 条，更新 ${toUpdate.length} 条，共解析 ${records.length} 条获奖`;
     if (unmatched > 0) msg += `，其中 ${unmatched} 条未匹配到学生（已保留姓名，可在明细中查看）`;
     showToast(msg, unmatched === records.length ? 'warning' : 'success');
-    state.awards = await dbGetAll('awards');
+    state.awards = await loadAwards();
     navigateTo('awards');
   } catch (err) {
     hideLoading();
@@ -3879,7 +3910,8 @@ function parseAwardDetail(data, students, bySid, byName, academicYear) {
     const awardName = colAward ? String(row[colAward] || '').trim() : '';
     const awardLevel = normAwardLevel(colLevel ? row[colLevel] : '');
     const awardType = normAwardType(colType ? row[colType] : '');
-    if (!awardName) continue;
+    // 奖项名称留空/写「无」，或级别写「无」，都表示没有获奖
+    if (isNoAward(awardName) || isNoAward(awardLevel)) continue;
     // 获奖时间归一化：2025-10 / 2025年10月 统一为 2025-10
     let awardDate = colDate ? String(row[colDate] || '').trim() : '';
     const dm = awardDate.match(/(\d{4})\s*[年\-./]\s*(\d{1,2})?/);
@@ -3949,7 +3981,7 @@ function openAwardManualAdd() {
 async function saveAwardManual() {
   const name = document.getElementById('m_awardName')?.value.trim() || '';
   const title = document.getElementById('m_title')?.value.trim() || '';
-  if (!name || !title) { showToast('请填写姓名和奖项名称', 'error'); return; }
+  if (!name || isNoAward(title)) { showToast('请填写姓名和奖项名称（「无」或留空不算获奖）', 'error'); return; }
   const student = (state.students || []).find(s => s.name === name);
   const rec = {
     studentId: student ? String(student.id) : '',
@@ -3964,14 +3996,14 @@ async function saveAwardManual() {
     remark: '', source: 'manual', createdAt: Date.now(), updatedAt: Date.now()
   };
   await dbAdd('awards', rec);
-  state.awards = await dbGetAll('awards');
+  state.awards = await loadAwards();
   closeModal();
   renderAwardStats();
   showToast('已添加', 'success');
 }
 
 async function exportAwards() {
-  const awards = state.awards || [];
+  const awards = cleanAwards(state.awards);
   if (awards.length === 0) { showToast('暂无获奖数据', 'error'); return; }
   exportToExcel(awards.map(a => ({
     '学年': a.academicYear || '', '姓名': a.studentName || '', '学号': (state.students || []).find(s => String(s.id) === String(a.studentId))?.studentId || '',
@@ -3982,17 +4014,16 @@ async function exportAwards() {
 }
 
 MODULE_RENDERERS.awards = async function(container) {
-  state.awards = await dbGetAll('awards');
+  state.awards = await loadAwards();
   state.students = await dbGetAll('students');
-  const years = [...new Set((state.awards || []).map(a => a.academicYear).filter(Boolean))].sort().reverse();
-  const total = (state.awards || []).length;
-  const winnerCount = new Set((state.awards || []).map(a => a.studentId).filter(Boolean)).size;
+  const total = cleanAwards(state.awards).length;
+  const winnerCount = new Set(cleanAwards(state.awards).map(a => a.studentId).filter(Boolean)).size;
   container.innerHTML = `
     <div class="card">
       <div class="card-header">
         <div>
           <div class="card-title">🏅 学生获奖情况</div>
-          <div class="card-subtitle">${total} 条获奖记录 · ${winnerCount} 名学生 · ${years.length} 个学年</div>
+          <div class="card-subtitle">${total} 条获奖记录 · ${winnerCount} 名学生获奖</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-primary" onclick="triggerAwardImport()">📥 导入获奖Excel</button>
@@ -4027,7 +4058,7 @@ function switchAwardTab(tab, btn) {
 // 获奖统计分析：各类奖项总数 + 分布图
 function renderAwardStats() {
   const container = document.getElementById('awardTabContent');
-  const awards = state.awards || [];
+  const awards = cleanAwards(state.awards);
   if (awards.length === 0) {
     container.innerHTML = '<div class="empty-state"><div class="empty-icon">🏅</div><div class="empty-text">暂无获奖数据，请导入获奖 Excel 或手动添加</div></div>';
     return;
@@ -4123,19 +4154,17 @@ function renderAwardTopList(awards) {
   `;
 }
 
-// 获奖明细列表（可按等级/类型/学年/专业筛选）
+// 获奖明细列表（仅列有获奖记录的学生；按级别/类型/专业筛选，不按学年）
 function renderAwardList() {
   const container = document.getElementById('awardTabContent');
-  const awards = state.awards || [];
+  const awards = cleanAwards(state.awards);
   if (awards.length === 0) {
     container.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">暂无获奖数据</div></div>';
     return;
   }
-  const years = [...new Set(awards.map(a => a.academicYear).filter(Boolean))].sort().reverse();
   const majors = [...new Set(awards.map(a => a.major).filter(Boolean))].sort();
   container.innerHTML = `
     <div class="filter-bar" style="margin:16px">
-      <select class="select" id="awardFYear" onchange="updateAwardList()"><option value="">全部学年</option>${years.map(y => `<option value="${y}">${y}</option>`).join('')}</select>
       <select class="select" id="awardFLevel" onchange="updateAwardList()"><option value="">全部级别</option>${AWARD_LEVELS.map(l => `<option value="${l}">${l}</option>`).join('')}</select>
       <select class="select" id="awardFType" onchange="updateAwardList()"><option value="">全部类型</option>${AWARD_TYPES.map(t => `<option value="${t}">${t}</option>`).join('')}</select>
       <select class="select" id="awardFMajor" onchange="updateAwardList()"><option value="">全部专业</option>${majors.map(m => `<option value="${m}">${m}</option>`).join('')}</select>
@@ -4143,7 +4172,7 @@ function renderAwardList() {
     </div>
     <div class="table-wrapper" style="margin:0 16px 16px">
       <table class="data-table">
-        <thead><tr><th>学年</th><th>姓名</th><th>专业</th><th>获奖级别</th><th>类型</th><th>奖项名称</th><th>获奖时间</th><th>备注</th><th></th></tr></thead>
+        <thead><tr><th>姓名</th><th>专业</th><th>获奖级别</th><th>类型</th><th>奖项名称</th><th>获奖时间</th><th>备注</th><th></th></tr></thead>
         <tbody id="awardListBody"></tbody>
       </table>
     </div>
@@ -4154,24 +4183,22 @@ function renderAwardList() {
 function updateAwardList() {
   const body = document.getElementById('awardListBody');
   if (!body) return;
-  const fYear = document.getElementById('awardFYear')?.value || '';
   const fLevel = document.getElementById('awardFLevel')?.value || '';
   const fType = document.getElementById('awardFType')?.value || '';
   const fMajor = document.getElementById('awardFMajor')?.value || '';
   const kw = (document.getElementById('awardFSearch')?.value || '').trim().toLowerCase();
-  let rows = (state.awards || []).filter(a => {
-    if (fYear && a.academicYear !== fYear) return false;
+  let rows = cleanAwards(state.awards).filter(a => {
     if (fLevel && a.awardLevel !== fLevel) return false;
     if (fType && a.awardType !== fType) return false;
     if (fMajor && (a.major || '') !== fMajor) return false;
     if (kw && !((a.studentName || '').toLowerCase().includes(kw) || (a.awardName || '').toLowerCase().includes(kw))) return false;
     return true;
   });
-  rows.sort((a, b) => (b.academicYear || '').localeCompare(a.academicYear || '') || AWARD_LEVELS.indexOf(a.awardLevel) - AWARD_LEVELS.indexOf(b.awardLevel) || (a.awardDate || '').localeCompare(b.awardDate || ''));
+  const lvRank = (v) => { const i = AWARD_LEVELS.indexOf(v); return i < 0 ? 99 : i; };
+  rows.sort((a, b) => lvRank(a.awardLevel) - lvRank(b.awardLevel) || (a.awardDate || '').localeCompare(b.awardDate || '') || (a.studentName || '').localeCompare(b.studentName || ''));
   const lvTag = { '国家级': 'tag-red', '省部级': 'tag-orange', '校级': 'tag-blue', '院级': 'tag-green' };
   body.innerHTML = rows.map(a => `
     <tr>
-      <td>${a.academicYear || '-'}</td>
       <td>${a.studentId ? `<a href="javascript:void(0)" onclick="showStudentDetail(${a.studentId})" style="color:var(--primary)">${a.studentName || '-'}</a>` : (a.studentName || '-')}</td>
       <td>${a.major || '-'}</td>
       <td><span class="tag ${lvTag[a.awardLevel] || 'tag-blue'}">${a.awardLevel || '-'}</span></td>
@@ -4181,13 +4208,13 @@ function updateAwardList() {
       <td>${a.remark || '-'}</td>
       <td><button class="btn btn-sm btn-outline" onclick="deleteAward(${a.id})">删</button></td>
     </tr>
-  `).join('') || '<tr><td colspan="9"><div class="empty-state"><div class="empty-text">无符合条件的记录</div></div></td></tr>';
+  `).join('') || '<tr><td colspan="8"><div class="empty-state"><div class="empty-text">无符合条件的记录</div></div></td></tr>';
 }
 
 async function deleteAward(id) {
   if (!confirm('确认删除这条获奖记录？')) return;
   await dbDelete('awards', id);
-  state.awards = await dbGetAll('awards');
+  state.awards = await loadAwards();
   renderAwardList();
   showToast('已删除', 'success');
 }
