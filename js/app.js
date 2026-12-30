@@ -1872,18 +1872,109 @@ async function showStudentDetail(id) {
       </div>
     ` : '<div class="empty-state"><div class="empty-text">暂无综测数据</div></div>'}
 
-    <div class="section-title">🏅 获奖情况（共 ${awards.length} 项）</div>
+    <div class="section-title" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <span>🏅 获奖情况（共 ${awards.length} 项）</span>
+      <button class="btn btn-sm btn-primary" onclick="openStudentAwardEdit(${id}, null)">➕ 添加获奖</button>
+    </div>
     ${awards.length > 0 ? `
       <div class="table-wrapper">
         <table class="data-table">
-          <thead><tr><th>级别</th><th>类型</th><th>奖项名称</th><th>获奖时间</th></tr></thead>
+          <thead><tr><th>级别</th><th>类型</th><th>奖项名称</th><th>获奖时间</th><th style="width:120px">操作</th></tr></thead>
           <tbody>
-            ${awards.slice().sort((a, b) => (b.awardDate || '').localeCompare(a.awardDate || '') || AWARD_LEVELS.indexOf(a.awardLevel) - AWARD_LEVELS.indexOf(b.awardLevel)).map(a => `<tr><td><span class="tag ${a.awardLevel === '国家级' ? 'tag-red' : a.awardLevel === '省部级' ? 'tag-orange' : 'tag-blue'}">${a.awardLevel || '-'}</span></td><td>${a.awardType || '-'}</td><td>${a.awardName || '-'}</td><td>${a.awardDate || '-'}</td></tr>`).join('')}
+            ${awards.slice().sort((a, b) => (b.awardDate || '').localeCompare(a.awardDate || '') || AWARD_LEVELS.indexOf(a.awardLevel) - AWARD_LEVELS.indexOf(b.awardLevel)).map(a => `<tr>
+              <td><span class="tag ${a.awardLevel === '国家级' ? 'tag-red' : a.awardLevel === '省部级' ? 'tag-orange' : 'tag-blue'}">${a.awardLevel || '-'}</span></td>
+              <td>${a.awardType || '-'}</td>
+              <td>${escapeHtml(a.awardName || '-')}</td>
+              <td>${a.awardDate || '-'}</td>
+              <td style="white-space:nowrap"><button class="btn btn-sm btn-outline" onclick="openStudentAwardEdit(${id}, ${a.id})" style="padding:3px 8px;margin-right:4px">编辑</button><button class="btn btn-sm btn-outline" onclick="deleteStudentAward(${a.id}, ${id})" style="padding:3px 8px;color:var(--danger)">删除</button></td>
+            </tr>`).join('')}
           </tbody>
         </table>
       </div>
-    ` : '<div class="empty-state"><div class="empty-text">暂无获奖数据</div></div>'}
+      <div style="font-size:12px;color:var(--text-muted);margin-top:6px">提示：若同一奖项因 Excel 单元格换行被拆成两条，可编辑其中一条补全名称，再删除多余的一条。</div>
+    ` : '<div class="empty-state"><div class="empty-text">暂无获奖数据，可点击右上角「添加获奖」补录</div></div>'}
   `);
+}
+
+// ---------- 学生详情页：获奖记录增删改（改动自动同步云端并回流统计/明细）----------
+async function openStudentAwardEdit(studentId, awardId) {
+  const student = await dbGet('students', studentId);
+  if (!student) return;
+  const rec = awardId != null ? await dbGet('awards', awardId) : null;
+  const isEdit = !!rec;
+  const val = (k) => escapeHtml(rec && rec[k] != null ? rec[k] : '');
+  const curLevel = rec ? rec.awardLevel : '校级';
+  const curType = rec ? rec.awardType : '个人';
+  showModal(isEdit ? '编辑获奖记录' : '添加获奖记录', `
+    <div style="margin-bottom:12px;font-size:13px;color:var(--text-muted)">学生：<strong style="color:var(--text-title)">${escapeHtml(student.name)}</strong>${student.major ? '　' + escapeHtml(student.major) : ''}</div>
+    <div style="display:flex;gap:12px;margin-bottom:12px">
+      <div class="input-group" style="flex:1"><label class="input-label">获奖级别</label><select class="select" id="sa_level" style="width:100%">${AWARD_LEVELS.map(l => `<option value="${l}" ${curLevel === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="input-group" style="flex:1"><label class="input-label">类型</label><select class="select" id="sa_type" style="width:100%">${AWARD_TYPES.map(t => `<option value="${t}" ${curType === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    </div>
+    <div class="input-group" style="margin-bottom:12px"><label class="input-label">奖项名称 *</label><input type="text" class="input" id="sa_name" value="${val('awardName')}" placeholder="如：一等奖学金" style="width:100%"></div>
+    <div style="display:flex;gap:12px;margin-bottom:12px">
+      <div class="input-group" style="flex:1"><label class="input-label">获奖时间</label><input type="text" class="input" id="sa_date" value="${val('awardDate')}" placeholder="如：2025-10" style="width:100%"></div>
+      <div class="input-group" style="flex:1"><label class="input-label">备注</label><input type="text" class="input" id="sa_remark" value="${val('remark')}" style="width:100%"></div>
+    </div>
+    <p style="font-size:12px;color:var(--text-muted)">获奖时间留空时，若奖项名称中含日期会自动识别并拆分。</p>
+  `, `<button class="btn btn-outline" onclick="showStudentDetail(${studentId})">取消</button><button class="btn btn-primary" onclick="saveStudentAwardEdit(${studentId}, ${awardId == null ? 'null' : awardId})">保存</button>`);
+}
+
+async function saveStudentAwardEdit(studentId, awardId) {
+  const rawName = (document.getElementById('sa_name')?.value || '').trim();
+  if (isNoAward(rawName)) { showToast('请填写有效的奖项名称（「无」或留空不算获奖）', 'error'); return; }
+  const student = await dbGet('students', studentId);
+  let date = (document.getElementById('sa_date')?.value || '').trim();
+  let awardName = rawName;
+  if (!date) {
+    const ext = extractAwardDateFromText(awardName);
+    if (ext.hit && ext.text && !isNoAward(ext.text)) { date = ext.date; awardName = ext.text; }
+  }
+  const old = awardId != null ? await dbGet('awards', awardId) : null;
+  const base = {
+    studentId: String(studentId),
+    studentName: student ? student.name : (old ? old.studentName : ''),
+    major: student ? (student.major || '') : (old ? old.major || '' : ''),
+    className: student ? (student.className || '') : (old ? old.className || '' : ''),
+    awardLevel: document.getElementById('sa_level')?.value || '校级',
+    awardType: document.getElementById('sa_type')?.value || '个人',
+    awardName,
+    awardDate: date,
+    remark: (document.getElementById('sa_remark')?.value || '').trim(),
+    source: old ? (old.source || 'manual') : 'manual',
+    updatedAt: Date.now()
+  };
+  if (old) await dbPut('awards', { ...old, ...base });
+  else await dbAdd('awards', { ...base, academicYear: '', createdAt: Date.now() });
+  await refreshAwardViews();
+  showToast(old ? '已保存修改' : '已添加获奖记录', 'success');
+  showStudentDetail(studentId);
+}
+
+async function deleteStudentAward(awardId, studentId) {
+  const rec = await dbGet('awards', awardId);
+  if (!rec) return;
+  if (!confirm(`确认删除「${rec.awardName || '该奖项'}」这条获奖记录？`)) return;
+  await dbDelete('awards', awardId);
+  await refreshAwardViews();
+  showToast('已删除', 'success');
+  showStudentDetail(studentId);
+}
+
+// 详情页增删改后刷新获奖统计/明细视图（云同步由 dbAdd/dbPut/dbDelete 的 dataChanged 自动触发）
+async function refreshAwardViews() {
+  state.awards = await loadAwards();
+  const tabEl = document.getElementById('awardTabContent');
+  if (!tabEl) return;
+  const sub = document.querySelector('#mainContent .card-subtitle');
+  if (sub && sub.textContent.includes('获奖记录')) {
+    const valid = cleanAwards(state.awards);
+    const winnerCount = new Set(valid.map(a => a.studentId).filter(Boolean)).size;
+    sub.textContent = `${valid.length} 条获奖记录 · ${winnerCount} 名学生获奖 · 支持全员 / 本科 / 硕博分口径统计`;
+  }
+  const activeTab = document.querySelector('#awardTabs .tab.active');
+  if (activeTab && activeTab.textContent.includes('明细')) renderAwardList();
+  else renderAwardStats();
 }
 async function toggleCoursePolicyPass(studentId, semester, courseName) {
   const grades = await dbGetByIndex('grades', 'studentId', String(studentId));
