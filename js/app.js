@@ -4255,6 +4255,7 @@ function renderAwardList() {
   container.innerHTML = `
     <div style="margin:16px 16px 0;font-size:13px;color:var(--text-muted)">当前口径：<strong style="color:var(--text-title)">${awardScopeLabel(state.awardScope || '')}</strong></div>
     <div class="filter-bar" style="margin:16px">
+      <select class="select" id="awardFEdu" onchange="updateAwardList()"><option value="">全部学历层次</option>${CAREER_LEVELS.map(l => `<option value="${l}">${l}</option>`).join('')}</select>
       <select class="select" id="awardFLevel" onchange="updateAwardList()"><option value="">全部级别</option>${AWARD_LEVELS.map(l => `<option value="${l}">${l}</option>`).join('')}</select>
       <select class="select" id="awardFType" onchange="updateAwardList()"><option value="">全部类型</option>${AWARD_TYPES.map(t => `<option value="${t}">${t}</option>`).join('')}</select>
       <select class="select" id="awardFMajor" onchange="updateAwardList()"><option value="">全部专业</option>${majors.map(m => `<option value="${m}">${m}</option>`).join('')}</select>
@@ -4262,7 +4263,7 @@ function renderAwardList() {
     </div>
     <div class="table-wrapper" style="margin:0 16px 16px">
       <table class="data-table">
-        <thead><tr><th>姓名</th><th>专业</th><th>获奖级别</th><th>类型</th><th>奖项名称</th><th>获奖时间</th><th>备注</th><th></th></tr></thead>
+        <thead><tr><th>姓名</th><th>学历层次</th><th>专业</th><th>获奖级别</th><th>类型</th><th>奖项名称</th><th>获奖时间</th><th>备注</th><th></th></tr></thead>
         <tbody id="awardListBody"></tbody>
       </table>
     </div>
@@ -4273,11 +4274,14 @@ function renderAwardList() {
 function updateAwardList() {
   const body = document.getElementById('awardListBody');
   if (!body) return;
+  const fEdu = document.getElementById('awardFEdu')?.value || '';
   const fLevel = document.getElementById('awardFLevel')?.value || '';
   const fType = document.getElementById('awardFType')?.value || '';
   const fMajor = document.getElementById('awardFMajor')?.value || '';
   const kw = (document.getElementById('awardFSearch')?.value || '').trim().toLowerCase();
-  let rows = filterAwardsByScope(state.awards, state.awardScope || '').filter(a => {
+  const map = buildAwardStudentMap();
+  let rows = filterAwardsByScope(state.awards, state.awardScope || '', map).filter(a => {
+    if (fEdu && getAwardStudentLevel(a, map) !== fEdu) return false;
     if (fLevel && a.awardLevel !== fLevel) return false;
     if (fType && a.awardType !== fType) return false;
     if (fMajor && (a.major || '') !== fMajor) return false;
@@ -4290,6 +4294,7 @@ function updateAwardList() {
   body.innerHTML = rows.map(a => `
     <tr>
       <td>${a.studentId ? `<a href="javascript:void(0)" onclick="showStudentDetail(${a.studentId})" style="color:var(--primary)">${a.studentName || '-'}</a>` : (a.studentName || '-')}</td>
+      <td>${getAwardStudentLevel(a, map) || '—'}</td>
       <td>${a.major || '-'}</td>
       <td><span class="tag ${lvTag[a.awardLevel] || 'tag-blue'}">${a.awardLevel || '-'}</span></td>
       <td>${a.awardType || '-'}</td>
@@ -4298,7 +4303,7 @@ function updateAwardList() {
       <td>${a.remark || '-'}</td>
       <td><button class="btn btn-sm btn-outline" onclick="deleteAward(${a.id})">删</button></td>
     </tr>
-  `).join('') || '<tr><td colspan="8"><div class="empty-state"><div class="empty-text">无符合条件的记录</div></div></td></tr>';
+  `).join('') || '<tr><td colspan="9"><div class="empty-state"><div class="empty-text">无符合条件的记录</div></div></td></tr>';
 }
 
 async function deleteAward(id) {
