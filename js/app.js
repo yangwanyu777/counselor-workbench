@@ -1830,7 +1830,10 @@ async function showStudentDetail(id) {
   const assessments = allAssess.filter(a => String(a.studentId) === String(id));
   // 该生获奖记录
   const allAwards = cleanAwards(await dbGetAll('awards'));
-  const awards = allAwards.filter(a => String(a.studentId) === String(id));
+  // 先按奖项级别由高到低（国家级→省部级→校级→院级），同级再按获奖时间由新到旧
+  const awardLvRank = v => { const i = AWARD_LEVELS.indexOf(v); return i < 0 ? 99 : i; };
+  const awards = allAwards.filter(a => String(a.studentId) === String(id))
+    .sort((a, b) => awardLvRank(a.awardLevel) - awardLvRank(b.awardLevel) || (b.awardDate || '').localeCompare(a.awardDate || ''));
 
   // 综测每学年排名：优先用导入的排名，无则按总分临时算
   const yearGroups = {};
@@ -1881,7 +1884,7 @@ async function showStudentDetail(id) {
         <table class="data-table">
           <thead><tr><th>级别</th><th>类型</th><th>奖项名称</th><th>获奖时间</th><th style="width:120px">操作</th></tr></thead>
           <tbody>
-            ${awards.slice().sort((a, b) => (b.awardDate || '').localeCompare(a.awardDate || '') || AWARD_LEVELS.indexOf(a.awardLevel) - AWARD_LEVELS.indexOf(b.awardLevel)).map(a => `<tr>
+            ${awards.map(a => `<tr>
               <td><span class="tag ${a.awardLevel === '国家级' ? 'tag-red' : a.awardLevel === '省部级' ? 'tag-orange' : 'tag-blue'}">${a.awardLevel || '-'}</span></td>
               <td>${a.awardType || '-'}</td>
               <td>${escapeHtml(a.awardName || '-')}</td>
@@ -3836,6 +3839,16 @@ function dedupeGroupAwards(list) {
   return { list: out, groupDupCount: dupCount, groupKeyCount: seen.size };
 }
 
+// 识别旧版导入 bug 产生的残缺记录：开头年份被误当序号删掉，名称残留「年X月…」且无获奖时间
+// 这类记录年份已丢失，无法原地补全，需重新导入原始 Excel（导入时会自动清除这些残缺条目）
+function isBrokenAwardRecord(a) {
+  if (!a || !a.awardName) return false;
+  const name = String(a.awardName).trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  const date = String(a.awardDate || '').trim();
+  return !date && /^\s*年\s*\d{1,2}\s*月/.test(name);
+}
+function findBrokenAwards(list) { return (list || []).filter(isBrokenAwardRecord); }
+
 // 读取获奖库并顺带清理历史占位记录（导入早期版本生成的「无」记录）+ 修复残留日期
 async function loadAwards() {
   const all = await dbGetAll('awards');
@@ -3849,7 +3862,19 @@ async function loadAwards() {
   if (repaired > 0) {
     for (const a of valid) if (a._dateRepaired) { await dbPut('awards', a); delete a._dateRepaired; }
   }
+  state.brokenAwardCount = findBrokenAwards(valid).length;
   return valid;
+}
+
+// 一键清除残缺记录（老师确认后执行，配合重新导入原始 Excel）
+async function cleanBrokenAwards() {
+  const broken = findBrokenAwards(await dbGetAll('awards'));
+  if (broken.length === 0) { showToast('未检测到残缺记录', 'info'); return; }
+  if (!confirm(`检测到 ${broken.length} 条旧版残缺获奖记录（如「年5月 获…」，年份在导入时被误删）。\n清除后请重新导入原始获奖 Excel 以恢复正确时间与名称。确定清除吗？`)) return;
+  for (const a of broken) await dbDelete('awards', a.id);
+  state.awards = await loadAwards();
+  renderAwardStats();
+  showToast(`已清除 ${broken.length} 条残缺记录，请重新导入原始 Excel`, 'success');
 }
 
 // 获奖统计口径：全员 / 本科 / 硕博（硕士+博士）
@@ -3932,8 +3957,9 @@ function parseAwardCellText(text) {
   const results = [];
   for (let p of parts) {
     if (isNoAward(p)) continue;
-    // 去掉开头序号（1. / 1、/ (1) / ① 等）
-    p = p.replace(/^\s*[(（]?\d+[)）.、．]?\s*/, '').trim();
+    // 去掉开头序号（1. / 1、/ (1) / ① 等）；仅限 1~2 位序号或带括号/明确分隔符，
+    // 绝不能把开头的四位年份（如「2023年5月」）当成序号删掉，否则日期丢失、名称残留「年5月 获…」
+    p = p.replace(/^\s*(?:[(（]\s*\d{1,2}\s*[)）]|[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮]|\d{1,2}\s*[.．、)）])\s*/, '').trim();
     if (isNoAward(p)) continue;
     // 提取日期（兼容日期在前/在后、年月日/多种分隔符/全角数字/仅年份）
     const ext = extractAwardDateFromText(p);
@@ -4008,6 +4034,10 @@ async function handleAwardImport(file) {
 
     // 批量写入
     if (state.awards == null) state.awards = await loadAwards();
+    // 重导时自动清除旧版「年份被误删」的残缺记录，避免与新解析结果重复
+    const existListRaw = await dbGetAll('awards');
+    const brokenOld = findBrokenAwards(existListRaw);
+    for (const b of brokenOld) await dbDelete('awards', b.id);
     const toAdd = [], toUpdate = [];
     const existList = await dbGetAll('awards');
     const existByKey = {};
@@ -4027,6 +4057,7 @@ async function handleAwardImport(file) {
     const unmatched = records.length - matched;
     hideLoading();
     let msg = `导入完成（${academicYear} · ${format}）：新增 ${toAdd.length} 条，更新 ${toUpdate.length} 条，共解析 ${records.length} 条获奖`;
+    if (brokenOld.length) msg += `，已自动清除 ${brokenOld.length} 条旧版残缺记录`;
     if (unmatched > 0) msg += `，其中 ${unmatched} 条未匹配到学生（已保留姓名，可在明细中查看）`;
     showToast(msg, unmatched === records.length ? 'warning' : 'success');
     state.awards = await loadAwards();
@@ -4342,7 +4373,17 @@ function renderAwardStats() {
       <button class="btn btn-sm ${dedupeOn ? 'btn-primary' : 'btn-outline'}" onclick="toggleAwardDedupe()">${dedupeOn ? '✓ 已去重（点此看原始人次）' : '开启去重（推荐汇报用）'}</button>
     </div>
   `;
-  const overviewHTML = toggleBarHTML + `
+  const brokenCount = findBrokenAwards(all).length;
+  const brokenBarHTML = brokenCount > 0 ? `
+    <div class="card" style="margin:16px 16px 0;padding:12px 16px;border-left:3px solid #E53E3E;background:#FFF5F5">
+      <div style="font-size:13px;color:#742A2A;line-height:1.6">
+        <strong>⚠ 检测到 ${brokenCount} 条旧版残缺获奖记录</strong>（名称以「年X月…」开头、获奖时间为空，年份在早期导入时被误删，如「年5月 获…」）。
+        这类记录年份已丢失，无法自动补全：请点击下方「清除残缺记录」，再<strong>重新导入原始获奖 Excel</strong>，即可恢复正确的奖项名称与获奖时间。
+      </div>
+      <div style="margin-top:8px"><button class="btn btn-sm btn-outline" onclick="cleanBrokenAwards()" style="color:#C53030;border-color:#C53030">清除 ${brokenCount} 条残缺记录</button></div>
+    </div>
+  ` : '';
+  const overviewHTML = brokenBarHTML + toggleBarHTML + `
     <div class="card" style="margin:16px 16px 16px;padding:16px">
       <div class="card-title">📊 全员 / 本科 / 硕博 获奖总览 <span style="font-size:12px;font-weight:400;color:var(--text-muted)">（${dedupeOn ? '集体奖已去重' : '原始填报人次'}）</span></div>
       <div class="table-wrapper" style="margin-top:10px">
