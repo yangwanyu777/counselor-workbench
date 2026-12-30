@@ -224,22 +224,25 @@ async function deleteSetting(key) {
   } catch (e) { console.warn('deleteSetting error:', e); }
 }
 
-// 数据导出（备份）
+// 数据导出（备份 / 云同步上传）
 async function exportAllData() {
   const data = {};
   for (const storeName of Object.keys(STORES)) {
-    data[storeName] = await dbGetAll(storeName);
+    const list = await dbGetAll(storeName);
+    // 「无」/空 的获奖占位记录不进入备份与云端
+    data[storeName] = (storeName === 'awards' && typeof cleanAwards === 'function') ? cleanAwards(list) : list;
   }
   return data;
 }
 
-// 数据导入（恢复）
+// 数据导入（恢复 / 云同步拉取）
 async function importAllData(data) {
   for (const storeName of Object.keys(STORES)) {
     if (data[storeName] && Array.isArray(data[storeName])) {
       await dbClear(storeName);
-      if (data[storeName].length > 0) {
-        await dbAddBatch(storeName, data[storeName]);
+      const list = (storeName === 'awards' && typeof cleanAwards === 'function') ? cleanAwards(data[storeName]) : data[storeName];
+      if (list.length > 0) {
+        await dbAddBatch(storeName, list);
       }
     }
   }
