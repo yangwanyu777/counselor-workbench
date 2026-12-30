@@ -3991,14 +3991,7 @@ function normAwardType(v) {
 // 获奖 Excel 导入主函数：自动识别「明细表」与「矩阵表」两种格式
 async function handleAwardImport(file) {
   try {
-    const fileName = file.name || '';
-    // 导入时先选学年（获奖统计以学年归档）——先关遮罩，避免盖住弹窗
-    const nowY = new Date().getFullYear();
-    const yearOpts = [];
-    for (let y = nowY + 1; y >= nowY - 6; y--) yearOpts.push(`${y}-${y + 1}`);
-    const meta = await showAwardImportMeta(fileName, yearOpts);
-    if (!meta) return;
-    const academicYear = meta.year;
+    // 每次导入均视为多学年的综合结果，无需选择学年；学年归属由各条「获奖时间」推导
     showLoading('正在解析获奖Excel...');
 
     const students = await dbGetAll('students');
@@ -4018,12 +4011,12 @@ async function handleAwardImport(file) {
     let format = '';
     if (isMatrix) {
       format = '矩阵表';
-      records = parseAwardMatrix(rawRows, students, bySid, byName, academicYear);
+      records = parseAwardMatrix(rawRows, students, bySid, byName);
     } else {
       format = '明细表';
       // 明细表：一行一个奖项，用 readExcelFile 自动表头检测
       const data = await readExcelFile(file);
-      records = parseAwardDetail(data, students, bySid, byName, academicYear);
+      records = parseAwardDetail(data, students, bySid, byName);
     }
 
     if (records.length === 0) {
@@ -4042,11 +4035,11 @@ async function handleAwardImport(file) {
     const existList = await dbGetAll('awards');
     const existByKey = {};
     existList.forEach(a => {
-      const k = [a.studentId || a.studentName || '', a.awardLevel, a.awardType, a.awardName, a.awardDate, a.academicYear].join('|');
+      const k = [a.studentId || a.studentName || '', a.awardLevel, a.awardType, a.awardName, a.awardDate].join('|');
       existByKey[k] = a;
     });
     for (const rec of records) {
-      const k = [rec.studentId || rec.studentName || '', rec.awardLevel, rec.awardType, rec.awardName, rec.awardDate, rec.academicYear].join('|');
+      const k = [rec.studentId || rec.studentName || '', rec.awardLevel, rec.awardType, rec.awardName, rec.awardDate].join('|');
       if (existByKey[k]) { rec.id = existByKey[k].id; rec.createdAt = existByKey[k].createdAt || Date.now(); toUpdate.push(rec); }
       else { rec.createdAt = Date.now(); toAdd.push(rec); }
     }
@@ -4056,7 +4049,7 @@ async function handleAwardImport(file) {
     const matched = records.filter(r => r.studentId).length;
     const unmatched = records.length - matched;
     hideLoading();
-    let msg = `导入完成（${academicYear} · ${format}）：新增 ${toAdd.length} 条，更新 ${toUpdate.length} 条，共解析 ${records.length} 条获奖`;
+    let msg = `导入完成（${format} · 多学年综合）：新增 ${toAdd.length} 条，更新 ${toUpdate.length} 条，共解析 ${records.length} 条获奖`;
     if (brokenOld.length) msg += `，已自动清除 ${brokenOld.length} 条旧版残缺记录`;
     if (unmatched > 0) msg += `，其中 ${unmatched} 条未匹配到学生（已保留姓名，可在明细中查看）`;
     showToast(msg, unmatched === records.length ? 'warning' : 'success');
@@ -4070,7 +4063,7 @@ async function handleAwardImport(file) {
 }
 
 // 解析「矩阵表」：专业/姓名/学号 + 个人获奖(院/校/省/国) + 集体获奖(院/校/省/国)
-function parseAwardMatrix(rawRows, students, bySid, byName, academicYear) {
+function parseAwardMatrix(rawRows, students, bySid, byName) {
   const records = [];
   if (!rawRows || rawRows.length < 3) return records;
   // 找到含「姓名」「学号」的表头行（通常第2行，0-based=1）
@@ -4118,7 +4111,7 @@ function parseAwardMatrix(rawRows, students, bySid, byName, academicYear) {
       studentName: rawName || (student ? student.name : ''),
       major: rawMajor || (student ? student.major || '' : ''),
       className: student ? student.className || '' : '',
-      academicYear, updatedAt: Date.now()
+      updatedAt: Date.now()
     };
     // 个人获奖的四个级别列
     Object.entries(personalLv).forEach(([lv, c]) => {
@@ -4137,7 +4130,7 @@ function parseAwardMatrix(rawRows, students, bySid, byName, academicYear) {
 }
 
 // 解析「明细表」：在线收集表导出的一行一奖项格式
-function parseAwardDetail(data, students, bySid, byName, academicYear) {
+function parseAwardDetail(data, students, bySid, byName) {
   const records = [];
   if (!data || data.length === 0) return records;
   const keys = Object.keys(data[0] || {});
@@ -4185,46 +4178,15 @@ function parseAwardDetail(data, students, bySid, byName, academicYear) {
       className: student ? student.className || '' : '',
       awardLevel, awardType, awardName, awardDate,
       remark: colRemark ? String(row[colRemark] || '').trim() : '',
-      academicYear, source: 'detail', updatedAt: Date.now()
+      source: 'detail', updatedAt: Date.now()
     });
   }
   return records;
 }
 
-// 获奖导入：选学年弹窗
-function showAwardImportMeta(fileName, yearOpts) {
-  return new Promise((resolve) => {
-    _pendingAwardResolve = resolve;
-    // 从文件名猜年级→学年（如"2025级获奖信息"→2025-2026）
-    const ym = String(fileName).match(/(20\d{2})\s*级/);
-    const guessed = ym ? `${ym[1]}-${Number(ym[1]) + 1}` : (yearOpts[1] || '');
-    showModal('获奖导入设置', `
-      <div style="font-size:13px;color:var(--text-muted);margin-bottom:16px">请确认本次获奖表对应的<strong>学年</strong>。系统支持自动识别「在线收集表导出的明细表」和「专业×等级矩阵表」两种格式。</div>
-      <div class="input-group">
-        <label class="input-label">归档学年</label>
-        <input type="text" class="input" id="f_awardYear" list="awardYearOpts" value="${guessed}" placeholder="如：2025-2026" style="width:100%" onkeydown="if(event.key==='Enter'){confirmAwardImportMeta()}">
-        <datalist id="awardYearOpts">${yearOpts.map(y => `<option value="${y}"></option>`).join('')}</datalist>
-      </div>
-    `, `<button class="btn btn-outline" onclick="cancelAwardImportMeta()">取消</button><button class="btn btn-primary" onclick="confirmAwardImportMeta()">确定并导入</button>`);
-    setTimeout(() => { const el = document.getElementById('f_awardYear'); if (el) { el.focus(); el.select(); } }, 100);
-  });
-}
-let _pendingAwardResolve = null;
-function confirmAwardImportMeta() {
-  const year = document.getElementById('f_awardYear')?.value.trim() || '';
-  if (!year) { showToast('请填写学年', 'error'); return; }
-  if (_pendingAwardResolve) { const r = _pendingAwardResolve; _pendingAwardResolve = null; r({ year }); }
-  closeModal();
-}
-function cancelAwardImportMeta() {
-  if (_pendingAwardResolve) { const r = _pendingAwardResolve; _pendingAwardResolve = null; r(null); }
-  closeModal();
-}
-
 // 手动添加获奖记录
 function openAwardManualAdd() {
   const majors = [...new Set((state.students || []).map(s => s.major).filter(Boolean))].sort();
-  const nowY = new Date().getFullYear();
   showModal('手动添加获奖', `
     <div class="input-group" style="margin-bottom:12px"><label class="input-label">姓名 *</label><input type="text" class="input" id="m_awardName" list="m_studentOpts" placeholder="输入姓名（学生库中匹配）" style="width:100%"><datalist id="m_studentOpts">${(state.students || []).map(s => `<option value="${s.name}"></option>`).join('')}</datalist></div>
     <div class="input-group" style="margin-bottom:12px"><label class="input-label">专业</label><input type="text" class="input" id="m_major" list="m_majorOpts" style="width:100%"><datalist id="m_majorOpts">${majors.map(m => `<option value="${m}"></option>`).join('')}</datalist></div>
@@ -4233,10 +4195,7 @@ function openAwardManualAdd() {
       <div class="input-group" style="flex:1"><label class="input-label">类型</label><select class="select" id="m_type" style="width:100%">${AWARD_TYPES.map(t => `<option value="${t}">${t}</option>`).join('')}</select></div>
     </div>
     <div class="input-group" style="margin-bottom:12px"><label class="input-label">奖项名称 *</label><input type="text" class="input" id="m_title" placeholder="如：一等奖学金" style="width:100%"></div>
-    <div style="display:flex;gap:12px;margin-bottom:12px">
-      <div class="input-group" style="flex:1"><label class="input-label">获奖时间</label><input type="text" class="input" id="m_date" placeholder="如：2025-10" style="width:100%"></div>
-      <div class="input-group" style="flex:1"><label class="input-label">学年</label><input type="text" class="input" id="m_year" value="${nowY}-${nowY + 1}" style="width:100%"></div>
-    </div>
+    <div class="input-group" style="margin-bottom:12px"><label class="input-label">获奖时间</label><input type="text" class="input" id="m_date" placeholder="如：2025-10" style="width:100%"></div>
   `, `<button class="btn btn-outline" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="saveAwardManual()">保存</button>`);
 }
 
@@ -4254,7 +4213,6 @@ async function saveAwardManual() {
     awardType: document.getElementById('m_type')?.value || '个人',
     awardName: title,
     awardDate: document.getElementById('m_date')?.value.trim() || '',
-    academicYear: document.getElementById('m_year')?.value.trim() || '',
     remark: '', source: 'manual', createdAt: Date.now(), updatedAt: Date.now()
   };
   await dbAdd('awards', rec);
@@ -4271,7 +4229,7 @@ async function exportAwards() {
   const byId = {};
   (state.students || []).forEach(s => { if (s.id != null) byId[String(s.id)] = s; });
   exportToExcel(awards.map(a => ({
-    '学年': a.academicYear || '', '姓名': a.studentName || '',
+    '姓名': a.studentName || '',
     '学号': byId[String(a.studentId)]?.studentId || '',
     '学历层次': getAwardStudentLevel(a, map) || '—',
     '专业': a.major || '', '班级': a.className || '', '获奖级别': a.awardLevel || '', '获奖类型': a.awardType || '',
@@ -4304,7 +4262,7 @@ MODULE_RENDERERS.awards = async function(container) {
            ondragover="handleAwardDragOver(event)" ondragleave="handleAwardDragLeave(event)" ondrop="handleAwardDrop(event)">
         <div class="drop-icon">📄</div>
         <div class="drop-text">拖拽获奖 Excel 到此处，或点击选择文件</div>
-        <div class="drop-hint">支持「在线收集表导出的明细表」或「专业×等级矩阵表」两种格式，自动识别</div>
+        <div class="drop-hint">支持「在线收集表导出的明细表」或「专业×等级矩阵表」两种格式，自动识别 · 每次导入按多学年综合结果处理，无需选学年，学年按获奖时间判断</div>
       </div>
       <div class="tabs" id="awardScopeTabs">
         <button class="tab ${state.awardScope === '' ? 'active' : ''}" onclick="switchAwardScope('', this)">全员</button>
