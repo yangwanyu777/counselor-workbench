@@ -1876,9 +1876,9 @@ async function showStudentDetail(id) {
     ${awards.length > 0 ? `
       <div class="table-wrapper">
         <table class="data-table">
-          <thead><tr><th>学年</th><th>级别</th><th>类型</th><th>奖项名称</th><th>获奖时间</th></tr></thead>
+          <thead><tr><th>级别</th><th>类型</th><th>奖项名称</th><th>获奖时间</th></tr></thead>
           <tbody>
-            ${awards.slice().sort((a, b) => (b.academicYear || '').localeCompare(a.academicYear || '') || AWARD_LEVELS.indexOf(a.awardLevel) - AWARD_LEVELS.indexOf(b.awardLevel)).map(a => `<tr><td>${a.academicYear || '-'}</td><td><span class="tag ${a.awardLevel === '国家级' ? 'tag-red' : a.awardLevel === '省部级' ? 'tag-orange' : 'tag-blue'}">${a.awardLevel || '-'}</span></td><td>${a.awardType || '-'}</td><td>${a.awardName || '-'}</td><td>${a.awardDate || '-'}</td></tr>`).join('')}
+            ${awards.slice().sort((a, b) => (b.awardDate || '').localeCompare(a.awardDate || '') || AWARD_LEVELS.indexOf(a.awardLevel) - AWARD_LEVELS.indexOf(b.awardLevel)).map(a => `<tr><td><span class="tag ${a.awardLevel === '国家级' ? 'tag-red' : a.awardLevel === '省部级' ? 'tag-orange' : 'tag-blue'}">${a.awardLevel || '-'}</span></td><td>${a.awardType || '-'}</td><td>${a.awardName || '-'}</td><td>${a.awardDate || '-'}</td></tr>`).join('')}
           </tbody>
         </table>
       </div>
