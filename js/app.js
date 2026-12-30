@@ -3665,6 +3665,43 @@ async function loadAwards() {
   return cleanAwards(all);
 }
 
+// 获奖统计口径：全员 / 本科 / 硕博（硕士+博士）
+// 获奖记录本身不含学历，按 studentId（姓名兜底）关联学生库的 gradeLevel，复用 normalizeCareerLevel 归一
+const AWARD_SCOPES = ['', '本科', '硕博'];
+function buildAwardStudentMap() {
+  const byId = {}, byName = {};
+  (state.students || []).forEach(s => {
+    if (s.id != null) byId[String(s.id)] = s;
+    const nm = String(s.name || '').trim();
+    if (nm && !byName[nm]) byName[nm] = s;
+  });
+  return { byId, byName };
+}
+function getAwardStudentLevel(a, map) {
+  const s = (a.studentId && map.byId[String(a.studentId)]) ||
+            (a.studentName && map.byName[String(a.studentName).trim()]) || null;
+  return s ? normalizeCareerLevel(s.gradeLevel) : '';
+}
+function filterAwardsByScope(awards, scope, map) {
+  const list = cleanAwards(awards);
+  if (!scope) return list;
+  const m = map || buildAwardStudentMap();
+  return list.filter(a => {
+    const lv = getAwardStudentLevel(a, m);
+    return scope === '本科' ? lv === '本科' : (lv === '硕士' || lv === '博士');
+  });
+}
+function awardScopeLabel(scope) {
+  return scope === '本科' ? '本科' : scope === '硕博' ? '硕博（硕士+博士）' : '全员';
+}
+// 单口径的等级计数 + 人次/人数汇总（用于三口径总览表）
+function awardLevelSummary(list) {
+  const c = {};
+  AWARD_LEVELS.forEach(l => { c[l] = 0; });
+  list.forEach(a => { if (c[a.awardLevel] != null) c[a.awardLevel]++; });
+  return { ...c, total: list.length, winners: new Set(list.map(a => a.studentId).filter(Boolean)).size };
+}
+
 // 触发获奖 Excel 导入（复用全局 fileInput）
 function triggerAwardImport() {
   state.fileImportCallback = handleAwardImport;
@@ -4005,8 +4042,13 @@ async function saveAwardManual() {
 async function exportAwards() {
   const awards = cleanAwards(state.awards);
   if (awards.length === 0) { showToast('暂无获奖数据', 'error'); return; }
+  const map = buildAwardStudentMap();
+  const byId = {};
+  (state.students || []).forEach(s => { if (s.id != null) byId[String(s.id)] = s; });
   exportToExcel(awards.map(a => ({
-    '学年': a.academicYear || '', '姓名': a.studentName || '', '学号': (state.students || []).find(s => String(s.id) === String(a.studentId))?.studentId || '',
+    '学年': a.academicYear || '', '姓名': a.studentName || '',
+    '学号': byId[String(a.studentId)]?.studentId || '',
+    '学历层次': getAwardStudentLevel(a, map) || '—',
     '专业': a.major || '', '班级': a.className || '', '获奖级别': a.awardLevel || '', '获奖类型': a.awardType || '',
     '奖项名称': a.awardName || '', '获奖时间': a.awardDate || '', '备注': a.remark || ''
   })), `学生获奖情况_${formatDate(new Date())}.xlsx`, '获奖情况');
@@ -4016,6 +4058,7 @@ async function exportAwards() {
 MODULE_RENDERERS.awards = async function(container) {
   state.awards = await loadAwards();
   state.students = await dbGetAll('students');
+  if (!AWARD_SCOPES.includes(state.awardScope)) state.awardScope = ''; // 空=全员（残留旧值自动重置）
   const total = cleanAwards(state.awards).length;
   const winnerCount = new Set(cleanAwards(state.awards).map(a => a.studentId).filter(Boolean)).size;
   container.innerHTML = `
@@ -4023,7 +4066,7 @@ MODULE_RENDERERS.awards = async function(container) {
       <div class="card-header">
         <div>
           <div class="card-title">🏅 学生获奖情况</div>
-          <div class="card-subtitle">${total} 条获奖记录 · ${winnerCount} 名学生获奖</div>
+          <div class="card-subtitle">${total} 条获奖记录 · ${winnerCount} 名学生获奖 · 支持全员 / 本科 / 硕博分口径统计</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-primary" onclick="triggerAwardImport()">📥 导入获奖Excel</button>
@@ -4038,6 +4081,11 @@ MODULE_RENDERERS.awards = async function(container) {
         <div class="drop-text">拖拽获奖 Excel 到此处，或点击选择文件</div>
         <div class="drop-hint">支持「在线收集表导出的明细表」或「专业×等级矩阵表」两种格式，自动识别</div>
       </div>
+      <div class="tabs" id="awardScopeTabs">
+        <button class="tab ${state.awardScope === '' ? 'active' : ''}" onclick="switchAwardScope('', this)">全员</button>
+        <button class="tab ${state.awardScope === '本科' ? 'active' : ''}" onclick="switchAwardScope('本科', this)">本科</button>
+        <button class="tab ${state.awardScope === '硕博' ? 'active' : ''}" onclick="switchAwardScope('硕博', this)">硕博</button>
+      </div>
       <div class="tabs" id="awardTabs">
         <button class="tab active" onclick="switchAwardTab('stats', this)">统计分析</button>
         <button class="tab" onclick="switchAwardTab('list', this)">获奖明细</button>
@@ -4048,6 +4096,16 @@ MODULE_RENDERERS.awards = async function(container) {
   renderAwardStats();
 };
 
+// 切换统计口径（全员 / 本科 / 硕博），同时作用于统计分析与获奖明细
+function switchAwardScope(scope, btn) {
+  state.awardScope = scope;
+  document.querySelectorAll('#awardScopeTabs .tab').forEach(t => t.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const activeTab = document.querySelector('#awardTabs .tab.active');
+  if (activeTab && activeTab.textContent.includes('明细')) renderAwardList();
+  else renderAwardStats();
+}
+
 function switchAwardTab(tab, btn) {
   document.querySelectorAll('#awardTabs .tab').forEach(t => t.classList.remove('active'));
   btn.classList.add('active');
@@ -4055,14 +4113,45 @@ function switchAwardTab(tab, btn) {
   else if (tab === 'list') renderAwardList();
 }
 
-// 获奖统计分析：各类奖项总数 + 分布图
+// 获奖统计分析：三口径总览 + 当前口径各类奖项总数 + 分布图
 function renderAwardStats() {
   const container = document.getElementById('awardTabContent');
-  const awards = cleanAwards(state.awards);
-  if (awards.length === 0) {
+  if (state.charts.awardLevel) { state.charts.awardLevel.destroy(); state.charts.awardLevel = null; }
+  if (state.charts.awardType) { state.charts.awardType.destroy(); state.charts.awardType = null; }
+  const all = cleanAwards(state.awards);
+  if (all.length === 0) {
     container.innerHTML = '<div class="empty-state"><div class="empty-icon">🏅</div><div class="empty-text">暂无获奖数据，请导入获奖 Excel 或手动添加</div></div>';
     return;
   }
+  const scope = state.awardScope || '';
+  const map = buildAwardStudentMap();
+  const scopeRows = [
+    { key: '', label: '全员' },
+    { key: '本科', label: '本科' },
+    { key: '硕博', label: '硕博（硕士+博士）' }
+  ].map(x => ({ ...x, s: awardLevelSummary(filterAwardsByScope(all, x.key, map)) }));
+  const overviewHTML = `
+    <div class="card" style="margin:16px 16px 16px;padding:16px">
+      <div class="card-title">📊 全员 / 本科 / 硕博 获奖总览</div>
+      <div class="table-wrapper" style="margin-top:10px">
+        <table class="data-table">
+          <thead><tr><th>统计口径</th><th>国家级</th><th>省部级</th><th>校级</th><th>院级</th><th>获奖人次</th><th>获奖学生</th></tr></thead>
+          <tbody>
+            ${scopeRows.map(x => `<tr ${x.key === scope ? 'style="font-weight:700;background:var(--bg-light)"' : ''}>
+              <td>${x.label}</td>${AWARD_LEVELS.map(l => `<td>${x.s[l]}</td>`).join('')}<td>${x.s.total}</td><td>${x.s.winners}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:8px">按学生库「学历层次」归类（本科 / 硕士 / 博士，硕博=硕士+博士）；未匹配到学历层次的记录仅计入「全员」。</div>
+    </div>
+  `;
+  const awards = filterAwardsByScope(all, scope, map);
+  if (awards.length === 0) {
+    container.innerHTML = overviewHTML + `<div class="empty-state"><div class="empty-icon">🏅</div><div class="empty-text">「${awardScopeLabel(scope)}」口径下暂无获奖数据</div></div>`;
+    return;
+  }
+  const scopeLabel = awardScopeLabel(scope);
   // 等级 × 类型 交叉统计
   const cross = {};
   AWARD_LEVELS.forEach(l => { cross[l] = { '个人': 0, '集体': 0 }; });
@@ -4077,8 +4166,8 @@ function renderAwardStats() {
   const typeCounts = { '个人': awards.filter(a => a.awardType === '个人').length, '集体': awards.filter(a => a.awardType === '集体').length };
   const winnerCount = new Set(awards.map(a => a.studentId).filter(Boolean)).size;
 
-  container.innerHTML = `
-    <div class="stat-grid" style="margin:16px">
+  container.innerHTML = overviewHTML + `
+    <div class="stat-grid" style="margin:0 16px 16px">
       <div class="stat-card" style="border-left-color:#E53E3E"><div class="stat-label">国家级</div><div class="stat-value">${levelCounts['国家级']}</div></div>
       <div class="stat-card" style="border-left-color:#DD6B20"><div class="stat-label">省部级</div><div class="stat-value">${levelCounts['省部级']}</div></div>
       <div class="stat-card" style="border-left-color:#3182CE"><div class="stat-label">校级</div><div class="stat-value">${levelCounts['校级']}</div></div>
@@ -4088,16 +4177,16 @@ function renderAwardStats() {
     </div>
     <div class="rank-change-grid" style="margin:0 16px 16px">
       <div class="card" style="padding:16px">
-        <div class="card-title">📊 各级别获奖数量</div>
+        <div class="card-title">📊 ${escapeHtml(scopeLabel)} · 各级别获奖数量</div>
         <div class="chart-container" style="height:240px"><canvas id="awardLevelChart"></canvas></div>
       </div>
       <div class="card" style="padding:16px">
-        <div class="card-title">👥 个人 / 集体 分布</div>
+        <div class="card-title">👥 ${escapeHtml(scopeLabel)} · 个人 / 集体 分布</div>
         <div class="chart-container" style="height:240px"><canvas id="awardTypeChart"></canvas></div>
       </div>
     </div>
     <div class="card" style="margin:0 16px 16px;padding:16px">
-      <div class="card-title">📋 各级别 × 类型 明细统计</div>
+      <div class="card-title">📋 ${escapeHtml(scopeLabel)} · 各级别 × 类型 明细统计</div>
       <div class="table-wrapper" style="margin-top:10px">
         <table class="data-table">
           <thead><tr><th>获奖级别</th><th>个人</th><th>集体</th><th>合计</th></tr></thead>
@@ -4108,7 +4197,7 @@ function renderAwardStats() {
         </table>
       </div>
     </div>
-    ${renderAwardTopList(awards)}
+    ${renderAwardTopList(awards, scopeLabel)}
   `;
   // 绘制图表
   if (state.charts.awardLevel) { state.charts.awardLevel.destroy(); state.charts.awardLevel = null; }
@@ -4128,7 +4217,7 @@ function renderAwardStats() {
 }
 
 // 获奖最多的学生 Top10
-function renderAwardTopList(awards) {
+function renderAwardTopList(awards, scopeLabel) {
   const byStudent = {};
   awards.forEach(a => {
     if (!a.studentId) return;
@@ -4141,7 +4230,7 @@ function renderAwardTopList(awards) {
   if (top.length === 0) return '';
   return `
     <div class="card" style="margin:0 16px 16px;padding:16px">
-      <div class="card-title">🏆 获奖数量 Top10 学生</div>
+      <div class="card-title">🏆 ${escapeHtml(scopeLabel || '全员')} · 获奖数量 Top10 学生</div>
       <div class="table-wrapper" style="margin-top:10px">
         <table class="data-table">
           <thead><tr><th>排名</th><th>姓名</th><th>获奖次数</th><th>最高级别</th></tr></thead>
@@ -4154,16 +4243,17 @@ function renderAwardTopList(awards) {
   `;
 }
 
-// 获奖明细列表（仅列有获奖记录的学生；按级别/类型/专业筛选，不按学年）
+// 获奖明细列表（仅列有获奖记录的学生；按当前口径全员/本科/硕博 + 级别/类型/专业筛选）
 function renderAwardList() {
   const container = document.getElementById('awardTabContent');
-  const awards = cleanAwards(state.awards);
-  if (awards.length === 0) {
-    container.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">暂无获奖数据</div></div>';
+  const scopedAll = filterAwardsByScope(state.awards, state.awardScope || '');
+  if (scopedAll.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">「${awardScopeLabel(state.awardScope || '')}」口径下暂无获奖数据</div></div>`;
     return;
   }
-  const majors = [...new Set(awards.map(a => a.major).filter(Boolean))].sort();
+  const majors = [...new Set(scopedAll.map(a => a.major).filter(Boolean))].sort();
   container.innerHTML = `
+    <div style="margin:16px 16px 0;font-size:13px;color:var(--text-muted)">当前口径：<strong style="color:var(--text-title)">${awardScopeLabel(state.awardScope || '')}</strong></div>
     <div class="filter-bar" style="margin:16px">
       <select class="select" id="awardFLevel" onchange="updateAwardList()"><option value="">全部级别</option>${AWARD_LEVELS.map(l => `<option value="${l}">${l}</option>`).join('')}</select>
       <select class="select" id="awardFType" onchange="updateAwardList()"><option value="">全部类型</option>${AWARD_TYPES.map(t => `<option value="${t}">${t}</option>`).join('')}</select>
@@ -4187,7 +4277,7 @@ function updateAwardList() {
   const fType = document.getElementById('awardFType')?.value || '';
   const fMajor = document.getElementById('awardFMajor')?.value || '';
   const kw = (document.getElementById('awardFSearch')?.value || '').trim().toLowerCase();
-  let rows = cleanAwards(state.awards).filter(a => {
+  let rows = filterAwardsByScope(state.awards, state.awardScope || '').filter(a => {
     if (fLevel && a.awardLevel !== fLevel) return false;
     if (fType && a.awardType !== fType) return false;
     if (fMajor && (a.major || '') !== fMajor) return false;
