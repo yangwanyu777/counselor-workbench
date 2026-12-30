@@ -3922,6 +3922,145 @@ function toggleAwardDedupe() {
   renderAwardStats();
 }
 
+// 按当前口径清空获奖数据（全员=全部 / 本科=本科生记录 / 硕博=硕博生记录）
+// 获奖记录本身不带学历，用 studentId 关联学生库判断，与 filterAwardsByScope 口径完全一致
+async function clearAwardsByScope(scope, btn) {
+  const label = awardScopeLabel(scope || '');
+  const all = await dbGetAll('awards');
+  const map = buildAwardStudentMap();
+  const target = filterAwardsByScope(all, scope || '', map);
+  if (target.length === 0) { showToast(`「${label}」口径下暂无获奖数据可清空`, 'info'); return; }
+  const canBackup = cleanAwards(all).length > 0;
+  const tip = `确认清空「${label}」口径下的全部 ${target.length} 条获奖记录吗？\n\n` +
+    `• 此操作会同步删除云端数据，且不可撤销；\n` +
+    `• 建议先点「📤 导出」导出一份备份；\n` +
+    (scope ? `• 仅清除${label}学生的记录，其他口径不受影响。\n\n` : `• 将清空全部获奖记录。\n\n`) +
+    `确定继续吗？`;
+  if (!confirm(tip)) return;
+  if (!scope) {
+    await dbClear('awards');
+  } else {
+    for (const a of target) await dbDelete('awards', a.id);
+  }
+  state.awards = await loadAwards();
+  await refreshAwardViews();
+  showToast(`已清空「${label}」${target.length} 条获奖记录`, 'success');
+}
+
+// ---------- 疑似重复奖项检测（同一奖项因换行拆条 / 名称详略不同被存成多条）----------
+// 按「同一学生 + 同级别 + 同类型」分组，按名称归一化的「相同或真子串」判定，
+// 且两条都有年份时必须同年才合并（无日期的半截条可归入带日期的完整条）。
+// 互不包含的独立奖项（如「一等奖学金」与「三好学生」）绝不合并，避免误并真实不同奖项。
+function findSuspectedDuplicateAwards(list) {
+  const clean = cleanAwards(list);
+  const groups = new Map();
+  clean.forEach(a => {
+    const stu = a.studentId ? 'id:' + a.studentId : 'nm:' + String(a.studentName || '').trim();
+    const key = [stu, a.awardLevel, a.awardType].join('|');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(a);
+  });
+  const dupGroups = [];
+  for (const [key, arr] of groups) {
+    if (arr.length < 2) continue;
+    // 名称长的优先作为保留条，其次日期信息更全的
+    arr.sort((x, y) =>
+      (normGroupAwardKey(y.awardName).length - normGroupAwardKey(x.awardName).length) ||
+      (String(y.awardDate || '').length - String(x.awardDate || '').length)
+    );
+    const clusters = [];
+    for (const a of arr) {
+      const na = normGroupAwardKey(a.awardName);
+      if (!na) continue;
+      const ya = awardYearKey(a);
+      let placed = false;
+      for (const c of clusters) {
+        const nk = normGroupAwardKey(c.keep.awardName);
+        const yk = awardYearKey(c.keep);
+        // 年份冲突（两者都有年份且不同）则绝不合并
+        if (ya && yk && ya !== yk) continue;
+        // 完全相同，或 a 是保留条的真子串（换行拆出的半截 / 详略版本）
+        if (nk === na || (na.length >= 2 && nk.includes(na))) {
+          c.remove.push(a);
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) clusters.push({ keep: a, remove: [] });
+    }
+    for (const c of clusters) if (c.remove.length) dupGroups.push({ ...c, key });
+  }
+  return dupGroups;
+}
+
+// 打开疑似重复核对弹窗：列清单供老师勾选，确认后一键合并
+function openAwardDuplicateReview() {
+  const groups = findSuspectedDuplicateAwards(state.awards);
+  if (groups.length === 0) { showToast('未检测到疑似重复奖项', 'info'); return; }
+  const totalRemove = groups.reduce((n, g) => n + g.remove.length, 0);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const lvTag = { '国家级': 'tag-red', '省部级': 'tag-orange', '校级': 'tag-blue', '院级': 'tag-green' };
+  const rows = groups.map((g, i) => {
+    const k = g.keep;
+    const rmList = g.remove.map(r => `${esc(r.awardName || '-')}${r.awardDate ? '（' + esc(r.awardDate) + '）' : ''}`).join('、');
+    return `
+      <tr>
+        <td style="text-align:center"><input type="checkbox" class="dupChk" data-g="${i}" checked></td>
+        <td>${esc(k.studentName || '-')}</td>
+        <td><span class="tag ${lvTag[k.awardLevel] || 'tag-blue'}">${esc(k.awardLevel || '-')}</span></td>
+        <td>${esc(k.awardType || '-')}</td>
+        <td style="color:var(--text-title);font-weight:600">${esc(k.awardName || '-')}${k.awardDate ? '（' + esc(k.awardDate) + '）' : ''}</td>
+        <td style="color:#C53030">${rmList}</td>
+      </tr>`;
+  }).join('');
+  showModal('🔍 疑似重复奖项核对', `
+    <div style="font-size:13px;color:var(--text-muted);line-height:1.7;margin-bottom:12px">
+      在<strong>同一学生 + 同级别 + 同类型 + 同年份</strong>内，检测到 <strong style="color:var(--text-title)">${groups.length}</strong> 组疑似重复，可合并 <strong style="color:#E53E3E">${totalRemove}</strong> 条（多为表格换行拆出的半截奖项）。<br>
+      合并将保留「名称最完整」的一条，删除其余；若保留条缺日期而待删条有日期，会自动补上。互不包含的独立奖项不会出现在清单中。<br>
+      <strong>合并前建议先点「📤 导出」备份</strong>；可取消勾选不想合并的组。
+    </div>
+    <div class="table-wrapper" style="max-height:420px;overflow:auto">
+      <table class="data-table">
+        <thead><tr><th style="width:34px">选</th><th>姓名</th><th>级别</th><th>类型</th><th>保留（完整奖项）</th><th>将合并掉</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `, `
+    <button class="btn btn-outline" onclick="toggleAllDupChk(true)">全选</button>
+    <button class="btn btn-outline" onclick="toggleAllDupChk(false)">全不选</button>
+    <button class="btn btn-outline" onclick="closeModal()">取消</button>
+    <button class="btn btn-primary" onclick="applyAwardDuplicateMerge()">一键合并所选</button>
+  `);
+  _pendingDupGroups = groups;
+}
+let _pendingDupGroups = null;
+function toggleAllDupChk(checked) {
+  document.querySelectorAll('.dupChk').forEach(c => { c.checked = checked; });
+}
+async function applyAwardDuplicateMerge() {
+  const groups = _pendingDupGroups || [];
+  const picked = [...document.querySelectorAll('.dupChk')].filter(c => c.checked).map(c => Number(c.dataset.g));
+  if (picked.length === 0) { showToast('未勾选任何组', 'info'); return; }
+  let merged = 0;
+  for (const i of picked) {
+    const g = groups[i];
+    if (!g) continue;
+    const keep = { ...g.keep };
+    // 保留条缺日期时，从待删条补一个日期
+    if (!String(keep.awardDate || '').trim()) {
+      const withDate = g.remove.find(r => String(r.awardDate || '').trim());
+      if (withDate) keep.awardDate = withDate.awardDate;
+    }
+    await dbPut('awards', keep);
+    for (const r of g.remove) { await dbDelete('awards', r.id); merged++; }
+  }
+  _pendingDupGroups = null;
+  closeModal();
+  state.awards = await loadAwards();
+  await refreshAwardViews();
+  showToast(`已合并 ${picked.length} 组，清理 ${merged} 条重复记录`, 'success');
+}
+
 // 触发获奖 Excel 导入（复用全局 fileInput）
 function triggerAwardImport() {
   state.fileImportCallback = handleAwardImport;
@@ -4254,6 +4393,7 @@ MODULE_RENDERERS.awards = async function(container) {
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-primary" onclick="triggerAwardImport()">📥 导入获奖Excel</button>
           <button class="btn btn-outline" onclick="openAwardManualAdd()">➕ 手动添加</button>
+          <button class="btn btn-outline" onclick="openAwardDuplicateReview()">🔍 重复检测</button>
           <button class="btn btn-outline" onclick="exportAwards()">📤 导出</button>
         </div>
       </div>
@@ -4264,10 +4404,14 @@ MODULE_RENDERERS.awards = async function(container) {
         <div class="drop-text">拖拽获奖 Excel 到此处，或点击选择文件</div>
         <div class="drop-hint">支持「在线收集表导出的明细表」或「专业×等级矩阵表」两种格式，自动识别 · 每次导入按多学年综合结果处理，无需选学年，学年按获奖时间判断</div>
       </div>
-      <div class="tabs" id="awardScopeTabs">
-        <button class="tab ${state.awardScope === '' ? 'active' : ''}" onclick="switchAwardScope('', this)">全员</button>
-        <button class="tab ${state.awardScope === '本科' ? 'active' : ''}" onclick="switchAwardScope('本科', this)">本科</button>
-        <button class="tab ${state.awardScope === '硕博' ? 'active' : ''}" onclick="switchAwardScope('硕博', this)">硕博</button>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 16px">
+        <div class="tabs" id="awardScopeTabs" style="margin:0">
+          <button class="tab ${state.awardScope === '' ? 'active' : ''}" onclick="switchAwardScope('', this)">全员</button>
+          <button class="tab ${state.awardScope === '本科' ? 'active' : ''}" onclick="switchAwardScope('本科', this)">本科</button>
+          <button class="tab ${state.awardScope === '硕博' ? 'active' : ''}" onclick="switchAwardScope('硕博', this)">硕博</button>
+        </div>
+        <button class="btn btn-sm btn-outline" id="awardClearScopeBtn" onclick="clearAwardsByScope(state.awardScope || '')"
+                style="color:#C53030;border-color:#FEB2B2">🗑 清空当前口径</button>
       </div>
       <div class="tabs" id="awardTabs">
         <button class="tab active" onclick="switchAwardTab('stats', this)">统计分析</button>
@@ -4276,14 +4420,23 @@ MODULE_RENDERERS.awards = async function(container) {
       <div id="awardTabContent"></div>
     </div>
   `;
+  updateAwardClearBtn();
   renderAwardStats();
 };
 
+// 更新「清空当前口径」按钮文字，使全员/本科/硕博各自对应清晰的清空入口
+function updateAwardClearBtn() {
+  const el = document.getElementById('awardClearScopeBtn');
+  if (!el) return;
+  const label = awardScopeLabel(state.awardScope || '');
+  el.textContent = `🗑 清空${label}数据`;
+}
 // 切换统计口径（全员 / 本科 / 硕博），同时作用于统计分析与获奖明细
 function switchAwardScope(scope, btn) {
   state.awardScope = scope;
   document.querySelectorAll('#awardScopeTabs .tab').forEach(t => t.classList.remove('active'));
   if (btn) btn.classList.add('active');
+  updateAwardClearBtn();
   const activeTab = document.querySelector('#awardTabs .tab.active');
   if (activeTab && activeTab.textContent.includes('明细')) renderAwardList();
   else renderAwardStats();
