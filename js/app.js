@@ -3658,11 +3658,107 @@ function isRealAward(a) {
 }
 // 统一过滤：所有读取/统计/展示/导出入口都走这里
 function cleanAwards(list) { return (list || []).filter(isRealAward); }
-// 读取获奖库并顺带清理历史占位记录（导入早期版本生成的「无」记录）
+
+// ---------- 获奖时间提取（兼容日期写在奖项名里、多种分隔符/全角数字/年月日/区间）----------
+// 归一化为 YYYY-MM（有月）或 YYYY（仅年份），并从奖项名称中剥离日期片段
+function extractAwardDateFromText(text) {
+  const raw = String(text == null ? '' : text)
+    .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)) // 全角数字→半角
+    .replace(/[／]/g, '/').replace(/[．]/g, '.');
+  // 优先匹配「年…月…日」「年…月」「YYYY-MM-DD」「YYYY.M」「YYYY/M」；仅年份兜底
+  // 用捕获组拿到年、月，并定位 date 起止，便于从奖项名里剥离
+  const re = /(\d{4})\s*(?:年\s*(\d{1,2})\s*月(?:\s*\d{1,2}\s*日?)?|[-./]\s*(\d{1,2})(?:\s*[-./]\s*\d{1,2})?|年)/;
+  const m = raw.match(re);
+  if (!m) return { date: '', text: String(text == null ? '' : text).trim(), hit: false };
+  const yyyy = m[1];
+  const mm = m[2] || m[3] || '';
+  const month = mm ? String(Number(mm)).padStart(2, '0') : '';
+  // 防止把「2022级」「2023届」这类并非时间的表达误判为年份
+  const after = raw.slice(m.index + m[0].length);
+  if (!mm && /^\s*[级届班]/i.test(after)) return { date: '', text: String(text == null ? '' : text).trim(), hit: false };
+  const date = yyyy + (month ? '-' + month : '');
+  const textOut = (raw.slice(0, m.index) + ' ' + raw.slice(m.index + m[0].length))
+    .replace(/[\s\u3000]+/g, ' ')
+    .replace(/[（(]\s*[）)]/g, '')                         // 剥离日期后产生的空括号
+    .replace(/^[（(\[【]?\s*[\s:：，,、\-—－·.]+/, '')
+    .replace(/[\s:：，,、\-—－·.；;]+$/, '')
+    .replace(/[\(（\[\【]\s*$/, '')                        // 尾部孤立左括号
+    .replace(/^\s*[\)）\]\】]/, '')                        // 开头孤立右括号
+    .trim();
+  return { date, text: textOut, hit: true };
+}
+// 批量修复已入库记录里「日期残留在奖项名称中」的历史脏数据（幂等，无需重新导入 Excel）
+function repairAwardDates(list) {
+  let fixed = 0;
+  for (const a of (list || [])) {
+    if (!a || !a.awardName) continue;
+    const hasDate = /(\d{4})\s*(?:年|[-./]\s*\d{1,2})/.test(String(a.awardName));
+    if (!hasDate) continue;
+    const r = extractAwardDateFromText(a.awardName);
+    if (!r.hit) continue;
+    const newName = r.text;
+    if (!newName || isNoAward(newName)) continue; // 剥离日期后无有效奖项名，保守不动
+    if (!String(a.awardDate || '').trim()) {
+      a.awardDate = r.date;
+      a.awardName = newName;
+      a._dateRepaired = true;
+      fixed++;
+    } else if (newName !== String(a.awardName).trim()) {
+      // 已有日期但奖项名里还残留重复日期片段，仅清理名称
+      a.awardName = newName;
+      a._dateRepaired = true;
+      fixed++;
+    }
+  }
+  return fixed;
+}
+
+// ---------- 集体奖去重（统计总览用，避免同一集体奖被成员各自填报导致重复计数）----------
+// 归一化奖项名：去空白/标点/全半角差异，用于判断「是否同一个集体奖」
+function normGroupAwardKey(name) {
+  return String(name == null ? '' : name)
+    .replace(/[０-９Ａ-Ｚａ-ｚ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[\s\u3000]/g, '')
+    .replace(/[（）()【】\[\]"'""''《》<>·・\-—－~～:：,，、.。;；/／\\]/g, '')
+    .toLowerCase();
+}
+// 取奖项时间归属的年份（用于「年份不同视为多个奖项」）
+function awardYearKey(a) {
+  const d = String((a && a.awardDate) || '').match(/(20\d{2}|19\d{2})/);
+  if (d) return d[1];
+  const y = String((a && a.academicYear) || '').match(/(20\d{2}|19\d{2})/);
+  return y ? y[1] : '';
+}
+// 集体奖按「归一化奖项名称 + 年份」分组，每组在统计中只算 1 项；个人奖逐条保留
+// 返回 { list, groupDupCount, groupKeys }：list 为去重后的统计口径数组，groupDupCount 为被合并掉的重复条数
+function dedupeGroupAwards(list) {
+  const seen = new Set();
+  const out = [];
+  let dupCount = 0;
+  for (const a of (list || [])) {
+    if (a.awardType !== '集体') { out.push(a); continue; } // 个人奖不去重
+    const key = normGroupAwardKey(a.awardName) + '|' + awardYearKey(a);
+    if (seen.has(key)) { dupCount++; continue; }
+    seen.add(key);
+    out.push(a);
+  }
+  return { list: out, groupDupCount: dupCount, groupKeyCount: seen.size };
+}
+
+// 读取获奖库并顺带清理历史占位记录（导入早期版本生成的「无」记录）+ 修复残留日期
 async function loadAwards() {
   const all = await dbGetAll('awards');
-  for (const a of all) { if (!isRealAward(a) && a && a.id != null) await dbDelete('awards', a.id); }
-  return cleanAwards(all);
+  let needSave = false;
+  for (const a of all) {
+    if (!isRealAward(a) && a && a.id != null) { await dbDelete('awards', a.id); needSave = true; }
+  }
+  const valid = cleanAwards(all);
+  // 修复「日期混在奖项名称里」的历史记录并写回数据库（幂等）
+  const repaired = repairAwardDates(valid);
+  if (repaired > 0) {
+    for (const a of valid) if (a._dateRepaired) { await dbPut('awards', a); delete a._dateRepaired; }
+  }
+  return valid;
 }
 
 // 获奖统计口径：全员 / 本科 / 硕博（硕士+博士）
@@ -3695,11 +3791,19 @@ function awardScopeLabel(scope) {
   return scope === '本科' ? '本科' : scope === '硕博' ? '硕博（硕士+博士）' : '全员';
 }
 // 单口径的等级计数 + 人次/人数汇总（用于三口径总览表）
-function awardLevelSummary(list) {
+// winnerSource 用于计算「获奖学生」人数（始终按原始记录，去重集体奖不减少实际获奖人数）
+function awardLevelSummary(list, winnerSource) {
   const c = {};
   AWARD_LEVELS.forEach(l => { c[l] = 0; });
   list.forEach(a => { if (c[a.awardLevel] != null) c[a.awardLevel]++; });
-  return { ...c, total: list.length, winners: new Set(list.map(a => a.studentId).filter(Boolean)).size };
+  const ws = winnerSource || list;
+  return { ...c, total: list.length, winners: new Set(ws.map(a => a.studentId).filter(Boolean)).size };
+}
+// 统计总览是否启用「集体奖去重」（默认开启，避免汇报数据水分；可切换对比原始填报人次）
+function isAwardDedupeOn() { return state.awardDedupeGroup !== false; }
+function toggleAwardDedupe() {
+  state.awardDedupeGroup = !isAwardDedupeOn();
+  renderAwardStats();
 }
 
 // 触发获奖 Excel 导入（复用全局 fileInput）
@@ -3740,17 +3844,10 @@ function parseAwardCellText(text) {
     // 去掉开头序号（1. / 1、/ (1) / ① 等）
     p = p.replace(/^\s*[(（]?\d+[)）.、．]?\s*/, '').trim();
     if (isNoAward(p)) continue;
-    // 提取日期：2022年12月 / 2022-12 / 2022.12 / 2022年
-    let date = '';
-    let name = p;
-    const dm = p.match(/(\d{4})\s*[年\-./]\s*(\d{1,2})?\s*月?/);
-    if (dm) {
-      date = dm[1] + '-' + (dm[2] ? String(dm[2]).padStart(2, '0') : '');
-      // 去掉日期及其后的分隔符（：: — -）作为奖项名
-      name = p.slice(dm.index + dm[0].length).replace(/^[\s：:，,、\-—]+/, '').trim();
-    }
-    // 去掉奖项名末尾多余的标点
-    name = name.replace(/[；;]+$/, '').trim();
+    // 提取日期（兼容日期在前/在后、年月日/多种分隔符/全角数字/仅年份）
+    const ext = extractAwardDateFromText(p);
+    const date = ext.date;
+    let name = ext.text.replace(/[；;]+$/, '').trim();
     if (isNoAward(name)) continue;   // 去掉日期后只剩「无」，视为没有
     if (!name) name = p;
     results.push({ awardName: name, awardDate: date });
@@ -3949,10 +4046,16 @@ function parseAwardDetail(data, students, bySid, byName, academicYear) {
     const awardType = normAwardType(colType ? row[colType] : '');
     // 奖项名称留空/写「无」，或级别写「无」，都表示没有获奖
     if (isNoAward(awardName) || isNoAward(awardLevel)) continue;
-    // 获奖时间归一化：2025-10 / 2025年10月 统一为 2025-10
+    // 获奖时间归一化：2025-10 / 2025年10月 / 2025.10.1 等统一为 YYYY-MM，并从奖项名里剥离残留日期
     let awardDate = colDate ? String(row[colDate] || '').trim() : '';
-    const dm = awardDate.match(/(\d{4})\s*[年\-./]\s*(\d{1,2})?/);
-    if (dm) awardDate = dm[1] + '-' + (dm[2] ? String(dm[2]).padStart(2, '0') : '');
+    if (awardDate) {
+      const ext = extractAwardDateFromText(awardDate);
+      if (ext.hit) awardDate = ext.date;
+    } else {
+      // 明细表没有独立时间列时，尝试从奖项名称里提取日期
+      const ext = extractAwardDateFromText(awardName);
+      if (ext.hit && ext.text && !isNoAward(ext.text)) { awardDate = ext.date; awardName = ext.text; }
+    }
     records.push({
       studentId: student ? String(student.id) : '',
       studentName: rawName || (student ? student.name : ''),
@@ -4125,17 +4228,35 @@ function renderAwardStats() {
   }
   const scope = state.awardScope || '';
   const map = buildAwardStudentMap();
+  const dedupeOn = isAwardDedupeOn();
   const scopeRows = [
     { key: '', label: '全员' },
     { key: '本科', label: '本科' },
     { key: '硕博', label: '硕博（硕士+博士）' }
-  ].map(x => ({ ...x, s: awardLevelSummary(filterAwardsByScope(all, x.key, map)) }));
-  const overviewHTML = `
+  ].map(x => {
+    const raw = filterAwardsByScope(all, x.key, map);
+    const dd = dedupeGroupAwards(raw);
+    return { ...x, s: awardLevelSummary(dedupeOn ? dd.list : raw, raw), dup: dd.groupDupCount };
+  });
+  const totalDup = dedupeGroupAwards(all).groupDupCount;
+  const toggleBarHTML = `
+    <div class="card" style="margin:16px 16px 0;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <div style="font-size:13px;color:var(--text-muted);line-height:1.6;flex:1;min-width:260px">
+        <strong style="color:var(--text-title)">🛡 集体奖去重计数</strong>：同一集体奖（相同奖项名称 + 相同年份）由多名成员各自填报时，统计总数只算 <strong>1 项</strong>；年份不同分别计数。
+        ${dedupeOn
+          ? `当前已合并 <strong style="color:#E53E3E">${totalDup}</strong> 条重复填报，汇报口径更真实。`
+          : `当前显示原始填报人次（未去重，可能含集体奖重复）。`}
+        <br><span style="font-size:12px">个人详情页与「获奖明细」仍保留每位同学的完整记录，不受去重影响。</span>
+      </div>
+      <button class="btn btn-sm ${dedupeOn ? 'btn-primary' : 'btn-outline'}" onclick="toggleAwardDedupe()">${dedupeOn ? '✓ 已去重（点此看原始人次）' : '开启去重（推荐汇报用）'}</button>
+    </div>
+  `;
+  const overviewHTML = toggleBarHTML + `
     <div class="card" style="margin:16px 16px 16px;padding:16px">
-      <div class="card-title">📊 全员 / 本科 / 硕博 获奖总览</div>
+      <div class="card-title">📊 全员 / 本科 / 硕博 获奖总览 <span style="font-size:12px;font-weight:400;color:var(--text-muted)">（${dedupeOn ? '集体奖已去重' : '原始填报人次'}）</span></div>
       <div class="table-wrapper" style="margin-top:10px">
         <table class="data-table">
-          <thead><tr><th>统计口径</th><th>国家级</th><th>省部级</th><th>校级</th><th>院级</th><th>获奖人次</th><th>获奖学生</th></tr></thead>
+          <thead><tr><th>统计口径</th><th>国家级</th><th>省部级</th><th>校级</th><th>院级</th><th>${dedupeOn ? '奖项数(去重)' : '获奖人次'}</th><th>获奖学生</th></tr></thead>
           <tbody>
             ${scopeRows.map(x => `<tr ${x.key === scope ? 'style="font-weight:700;background:var(--bg-light)"' : ''}>
               <td>${x.label}</td>${AWARD_LEVELS.map(l => `<td>${x.s[l]}</td>`).join('')}<td>${x.s.total}</td><td>${x.s.winners}</td>
@@ -4143,10 +4264,12 @@ function renderAwardStats() {
           </tbody>
         </table>
       </div>
-      <div style="font-size:12px;color:var(--text-muted);margin-top:8px">按学生库「学历层次」归类（本科 / 硕士 / 博士，硕博=硕士+博士）；未匹配到学历层次的记录仅计入「全员」。</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:8px">按学生库「学历层次」归类（本科 / 硕士 / 博士，硕博=硕士+博士）；未匹配到学历层次的记录仅计入「全员」。「获奖学生」按实际人数统计，不因集体奖去重而减少。</div>
     </div>
   `;
-  const awards = filterAwardsByScope(all, scope, map);
+  const rawScoped = filterAwardsByScope(all, scope, map);
+  const dedupResult = dedupeGroupAwards(rawScoped);
+  const awards = dedupeOn ? dedupResult.list : rawScoped;
   if (awards.length === 0) {
     container.innerHTML = overviewHTML + `<div class="empty-state"><div class="empty-icon">🏅</div><div class="empty-text">「${awardScopeLabel(scope)}」口径下暂无获奖数据</div></div>`;
     return;
@@ -4164,7 +4287,8 @@ function renderAwardStats() {
   const levelCounts = {};
   AWARD_LEVELS.forEach(l => { levelCounts[l] = awards.filter(a => a.awardLevel === l).length; });
   const typeCounts = { '个人': awards.filter(a => a.awardType === '个人').length, '集体': awards.filter(a => a.awardType === '集体').length };
-  const winnerCount = new Set(awards.map(a => a.studentId).filter(Boolean)).size;
+  // 获奖学生按原始记录统计，集体奖去重不减少实际获奖人数
+  const winnerCount = new Set(rawScoped.map(a => a.studentId).filter(Boolean)).size;
 
   container.innerHTML = overviewHTML + `
     <div class="stat-grid" style="margin:0 16px 16px">
@@ -4172,7 +4296,7 @@ function renderAwardStats() {
       <div class="stat-card" style="border-left-color:#DD6B20"><div class="stat-label">省部级</div><div class="stat-value">${levelCounts['省部级']}</div></div>
       <div class="stat-card" style="border-left-color:#3182CE"><div class="stat-label">校级</div><div class="stat-value">${levelCounts['校级']}</div></div>
       <div class="stat-card" style="border-left-color:#38A169"><div class="stat-label">院级</div><div class="stat-value">${levelCounts['院级']}</div></div>
-      <div class="stat-card" style="border-left-color:#805AD5"><div class="stat-label">获奖人次</div><div class="stat-value">${awards.length}</div></div>
+      <div class="stat-card" style="border-left-color:#805AD5"><div class="stat-label">${dedupeOn ? '奖项数(去重)' : '获奖人次'}</div><div class="stat-value">${awards.length}</div></div>
       <div class="stat-card" style="border-left-color:#00B5AD"><div class="stat-label">获奖学生</div><div class="stat-value">${winnerCount}</div></div>
     </div>
     <div class="rank-change-grid" style="margin:0 16px 16px">
@@ -4197,7 +4321,7 @@ function renderAwardStats() {
         </table>
       </div>
     </div>
-    ${renderAwardTopList(awards, scopeLabel)}
+    ${renderAwardTopList(rawScoped, scopeLabel)}
   `;
   // 绘制图表
   if (state.charts.awardLevel) { state.charts.awardLevel.destroy(); state.charts.awardLevel = null; }
